@@ -77,7 +77,7 @@ Geliştiren: ribanier.com
 | Small promo tile (440×280) | `promo-small-440x280.png` |
 
 ### Additional fields
-- **Official URL / Homepage URL:** `https://ribanier.com`
+- **Homepage URL:** `https://ribanier.com/en/projects/dual-subtitles`
 - **Support URL:** `https://ribanier.com`
 
 ---
@@ -111,9 +111,8 @@ Videos and their subtitles can be on any website and are usually inside embedded
 - ☑ I do not use or transfer user data for purposes that are unrelated to my item's single purpose
 - ☑ I do not use or transfer user data to determine creditworthiness or for lending purposes
 
-**Privacy policy URL:** `docs/privacy-policy.html` dosyasının yayınlandığı adres. İki seçenek var:
-- GitHub Pages: repo ayarlarında *Settings → Pages → Branch: main, /docs* seçilince adres `https://ribanier.github.io/dualsubtitles/privacy-policy.html` olur.
-- ribanier.com: dosyayı oraya koymak (örneğin `https://ribanier.com/dual-subtitles/privacy`).
+**Privacy policy URL:** `https://ribanier.com/en/projects/dual-subtitles/privacy`
+*(Türkçesi: `https://ribanier.com/tr/projects/dual-subtitles/privacy`)*
 
 ## Distribution
 - **Visibility:** Public

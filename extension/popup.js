@@ -1,8 +1,10 @@
 const DEFAULTS = { enabled: true, mode: 'auto', size: 4.2, pos: 22, offset: 0, color: '#ffe066', bg: true };
 const $ = (id) => document.getElementById(id);
 const M = (k, sub) => chrome.i18n.getMessage(k, sub) || k;
-document.documentElement.lang = chrome.i18n.getUILanguage();
+document.documentElement.lang = M('uiLocale');
 for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = M(el.dataset.i18n);
+// Proje sayfası, popup'ın gösterildiği dile göre (ribanier.com/tr veya /en)
+document.getElementById('site').href = `https://ribanier.com/${M('uiLocale') === 'tr' ? 'tr' : 'en'}/projects/dual-subtitles`;
 
 chrome.storage.sync.get(DEFAULTS, (s) => {
   $('enabled').checked = s.enabled;

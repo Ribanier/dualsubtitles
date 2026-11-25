@@ -118,5 +118,9 @@
   },
   "uiPct": {
     "message": "%$1"
+  },
+  "uiLocale": {
+    "message": "tr",
+    "description": "Language code of this translation; selects the ribanier.com page language."
   }
 }
