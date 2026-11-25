@@ -1,0 +1,66 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { width: 300px; margin: 0; padding: 12px 14px; font: 13px system-ui, sans-serif; background: #1e222e; color: #e8e8ee; }
+  h1 { font-size: 14px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  label { display: block; margin: 9px 0 3px; color: #b8bccb; }
+  select, input[type=number] { width: 100%; box-sizing: border-box; background: #2a2f3e; color: #fff; border: 1px solid #3c4255; border-radius: 5px; padding: 5px; }
+  input[type=range] { width: 100%; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  button { background: #3a4156; color: #fff; border: 0; border-radius: 5px; padding: 6px 8px; cursor: pointer; }
+  button:hover { background: #4a5270; }
+  #status { margin-top: 12px; padding: 8px; background: #2a2f3e; border-radius: 6px; font-size: 12px; line-height: 1.4; }
+  .muted { color: #8b90a3; font-size: 11px; }
+  .sw { position: relative; width: 38px; height: 20px; flex: none; margin: 0; }
+  .sw input { display: none; }
+  .sw span { position: absolute; inset: 0; background: #555b70; border-radius: 20px; cursor: pointer; transition: .2s; }
+  .sw span::before { content: ""; position: absolute; width: 16px; height: 16px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: .2s; }
+  .sw input:checked + span { background: #e0b84a; }
+  .sw input:checked + span::before { transform: translateX(18px); }
+  #fileName { font-size: 12px; margin-top: 4px; word-break: break-all; }
+  footer { margin-top: 10px; padding-top: 8px; border-top: 1px solid #2f3546; font-size: 11px; color: #8b90a3; text-align: center; }
+  footer a { color: #e0b84a; text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+  <h1><span data-i18n="extName"></span> <label class="sw"><input type="checkbox" id="enabled"><span></span></label></h1>
+
+  <label for="mode" data-i18n="uiSource"></label>
+  <select id="mode">
+    <option value="auto" data-i18n="uiModeAuto"></option>
+    <option value="translate" data-i18n="uiModeTranslate"></option>
+    <option value="file" data-i18n="uiModeFile"></option>
+  </select>
+
+  <label><span data-i18n="uiSize"></span> <span id="sizeV"></span></label>
+  <input type="range" id="size" min="1.5" max="10" step="0.1">
+
+  <label><span data-i18n="uiPos"></span> <span id="posV"></span></label>
+  <input type="range" id="pos" min="2" max="90" step="1">
+
+  <div class="row" style="margin-top:9px">
+    <div><label style="margin:0 0 3px" data-i18n="uiColor"></label><input type="color" id="color" style="width:100%;height:28px;border:0;background:none"></div>
+    <div><label style="margin:0 0 3px"><input type="checkbox" id="bg"> <span data-i18n="uiBg"></span></label></div>
+  </div>
+
+  <label data-i18n="uiLoadFile"></label>
+  <div class="row">
+    <button id="pick" data-i18n="uiPick"></button>
+    <button id="clear" data-i18n="uiClear"></button>
+  </div>
+  <div id="fileName" class="muted"></div>
+
+  <label data-i18n="uiOffset"></label>
+  <input type="number" id="offset" step="0.25">
+
+  <div id="status" data-i18n="uiStatusLoading"></div>
+  <p class="muted" data-i18n="uiShortcuts"></p>
+  <footer><span data-i18n="uiMadeBy"></span> <a href="https://ribanier.com" target="_blank" rel="noopener">ribanier.com</a></footer>
+  <input type="file" id="file" accept=".srt,.vtt,text/vtt" hidden>
+  <script src="popup.js"></script>
+</body>
+</html>

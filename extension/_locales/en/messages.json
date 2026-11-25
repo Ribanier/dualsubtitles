@@ -1,0 +1,122 @@
+{
+  "extName": {
+    "message": "Dual Subtitles – English on Top"
+  },
+  "extDesc": {
+    "message": "Shows English subtitles above the subtitles you are already watching. Uses the original English track when available, otherwise translates."
+  },
+  "toastOn": {
+    "message": "English subtitles: ON"
+  },
+  "toastOff": {
+    "message": "English subtitles: OFF"
+  },
+  "toastPos": {
+    "message": "Position: $1%"
+  },
+  "toastSize": {
+    "message": "Size: $1"
+  },
+  "toastOffset": {
+    "message": "File sync: $1 s"
+  },
+  "stNoVideo": {
+    "message": "No video found"
+  },
+  "stOff": {
+    "message": "Off"
+  },
+  "stFile": {
+    "message": "Loaded file: $1"
+  },
+  "stFileMissing": {
+    "message": "File mode: no file loaded"
+  },
+  "stPlayerEn": {
+    "message": "The player is already showing English"
+  },
+  "stEnPlayer": {
+    "message": "Original English subtitles (player)"
+  },
+  "stEnSource": {
+    "message": "Original English subtitles ($1)"
+  },
+  "stTrPlayer": {
+    "message": "Translating (player subtitles → EN)"
+  },
+  "stTrSource": {
+    "message": "Translating ($1 → EN)"
+  },
+  "stTrDom": {
+    "message": "Translating (on-screen subtitles → EN)"
+  },
+  "stNone": {
+    "message": "No subtitles found — turn on subtitles in the player or load an .srt file"
+  },
+  "uiSource": {
+    "message": "Source"
+  },
+  "uiModeAuto": {
+    "message": "Auto (original English, else translate)"
+  },
+  "uiModeTranslate": {
+    "message": "Always translate the current subtitles"
+  },
+  "uiModeFile": {
+    "message": "Only the file I loaded"
+  },
+  "uiSize": {
+    "message": "Text size"
+  },
+  "uiPos": {
+    "message": "Position (from bottom)"
+  },
+  "uiColor": {
+    "message": "Color"
+  },
+  "uiBg": {
+    "message": "Background"
+  },
+  "uiLoadFile": {
+    "message": "Load an English .srt / .vtt file (optional)"
+  },
+  "uiPick": {
+    "message": "Choose file…"
+  },
+  "uiClear": {
+    "message": "Remove"
+  },
+  "uiOffset": {
+    "message": "File sync (sec)"
+  },
+  "uiStatusLoading": {
+    "message": "Getting status…"
+  },
+  "uiShortcuts": {
+    "message": "Shortcuts (click the video first): Alt+S on/off, Alt+↑/↓ position, Alt+=/- size, Alt+Z/X file sync."
+  },
+  "uiLoaded": {
+    "message": "Loaded: $1"
+  },
+  "uiNoFile": {
+    "message": "No file loaded"
+  },
+  "uiNoVideoTab": {
+    "message": "No video found on this tab (try reloading the page)."
+  },
+  "uiLangEn": {
+    "message": "English"
+  },
+  "uiLangOther": {
+    "message": "other language"
+  },
+  "uiLines": {
+    "message": "$1 lines"
+  },
+  "uiMadeBy": {
+    "message": "Made by"
+  },
+  "uiPct": {
+    "message": "$1%"
+  }
+}

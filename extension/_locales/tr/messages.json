@@ -1,0 +1,122 @@
+{
+  "extName": {
+    "message": "İkili Altyazı – Üstte İngilizce"
+  },
+  "extDesc": {
+    "message": "İzlediğiniz altyazının üstünde İngilizce altyazı gösterir. Varsa orijinal İngilizce altyazıyı, yoksa çeviriyi kullanır."
+  },
+  "toastOn": {
+    "message": "İngilizce altyazı: AÇIK"
+  },
+  "toastOff": {
+    "message": "İngilizce altyazı: KAPALI"
+  },
+  "toastPos": {
+    "message": "Konum: %$1"
+  },
+  "toastSize": {
+    "message": "Boyut: $1"
+  },
+  "toastOffset": {
+    "message": "Dosya senkronu: $1 sn"
+  },
+  "stNoVideo": {
+    "message": "Video bulunamadı"
+  },
+  "stOff": {
+    "message": "Kapalı"
+  },
+  "stFile": {
+    "message": "Yüklenen dosya: $1"
+  },
+  "stFileMissing": {
+    "message": "Dosya modu: dosya yüklenmedi"
+  },
+  "stPlayerEn": {
+    "message": "Oynatıcı zaten İngilizce gösteriyor"
+  },
+  "stEnPlayer": {
+    "message": "Orijinal İngilizce altyazı (oynatıcı)"
+  },
+  "stEnSource": {
+    "message": "Orijinal İngilizce altyazı ($1)"
+  },
+  "stTrPlayer": {
+    "message": "Çeviri (oynatıcı altyazısı → EN)"
+  },
+  "stTrSource": {
+    "message": "Çeviri ($1 → EN)"
+  },
+  "stTrDom": {
+    "message": "Çeviri (ekrandaki altyazı → EN)"
+  },
+  "stNone": {
+    "message": "Altyazı bulunamadı — oynatıcıda altyazıyı açın veya .srt yükleyin"
+  },
+  "uiSource": {
+    "message": "Kaynak"
+  },
+  "uiModeAuto": {
+    "message": "Otomatik (orijinal İngilizce, yoksa çeviri)"
+  },
+  "uiModeTranslate": {
+    "message": "Her zaman mevcut altyazıyı çevir"
+  },
+  "uiModeFile": {
+    "message": "Sadece yüklediğim dosya"
+  },
+  "uiSize": {
+    "message": "Yazı boyutu"
+  },
+  "uiPos": {
+    "message": "Konum (alttan)"
+  },
+  "uiColor": {
+    "message": "Renk"
+  },
+  "uiBg": {
+    "message": "Arka plan"
+  },
+  "uiLoadFile": {
+    "message": "İngilizce .srt / .vtt dosyası yükle (isteğe bağlı)"
+  },
+  "uiPick": {
+    "message": "Dosya seç…"
+  },
+  "uiClear": {
+    "message": "Kaldır"
+  },
+  "uiOffset": {
+    "message": "Dosya senkronu (sn)"
+  },
+  "uiStatusLoading": {
+    "message": "Durum alınıyor…"
+  },
+  "uiShortcuts": {
+    "message": "Kısayollar (önce videoya tıklayın): Alt+S aç/kapa, Alt+↑/↓ konum, Alt+=/- boyut, Alt+Z/X dosya senkronu."
+  },
+  "uiLoaded": {
+    "message": "Yüklü: $1"
+  },
+  "uiNoFile": {
+    "message": "Dosya yüklenmedi"
+  },
+  "uiNoVideoTab": {
+    "message": "Bu sekmede video bulunamadı (sayfayı yenilemeyi deneyin)."
+  },
+  "uiLangEn": {
+    "message": "İngilizce"
+  },
+  "uiLangOther": {
+    "message": "diğer dil"
+  },
+  "uiLines": {
+    "message": "$1 satır"
+  },
+  "uiMadeBy": {
+    "message": "Geliştiren:"
+  },
+  "uiPct": {
+    "message": "%$1"
+  }
+}
