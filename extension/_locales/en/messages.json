@@ -3,7 +3,7 @@
     "message": "Dual Subtitles – English on Top"
   },
   "extDesc": {
-    "message": "Shows English subtitles above the subtitles you are already watching. Uses the original English track when available, otherwise translates."
+    "message": "Shows English subtitles above the ones you're watching. Uses the original English track if available, otherwise translates."
   },
   "toastOn": {
     "message": "English subtitles: ON"

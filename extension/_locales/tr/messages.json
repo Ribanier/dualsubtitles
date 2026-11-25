@@ -3,7 +3,7 @@
     "message": "İkili Altyazı – Üstte İngilizce"
   },
   "extDesc": {
-    "message": "İzlediğiniz altyazının üstünde İngilizce altyazı gösterir. Varsa orijinal İngilizce altyazıyı, yoksa çeviriyi kullanır."
+    "message": "İzlediğiniz altyazının üstünde İngilizce altyazı gösterir. Varsa orijinal İngilizceyi, yoksa çeviriyi kullanır."
   },
   "toastOn": {
     "message": "İngilizce altyazı: AÇIK"
