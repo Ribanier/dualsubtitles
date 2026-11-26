@@ -17,14 +17,18 @@ Varsayılan dil İngilizce (en). Türkçe (tr) için ayrı bir yerelleştirilmi�
 ### Detailed description — English
 
 ```
-Watch any video with English subtitles shown right above the subtitles you already have on.
+Watch any video with a second subtitle, in a language you choose, shown right above the subtitles you already have on.
 
-Great for learning English while watching series and films with subtitles in your own language, or for following along in two languages at once.
+Great for learning a language while watching series and films with subtitles in your own language, or for following along in two languages at once.
+
+CHOOSE YOUR LANGUAGE
+English, German, Spanish, French, Italian, Portuguese, Russian, Japanese, Korean, Chinese, Arabic, Turkish and about 25 more. English is the default.
 
 HOW IT WORKS
-• Original English first: if the video player offers an English subtitle track, the extension uses it.
-• Otherwise it translates: the subtitles currently on screen are translated to English automatically. Upcoming lines are translated in advance, so they appear without delay.
-• Your own file: load any English .srt or .vtt file and fine-tune its timing.
+• Original first: if the video player offers a subtitle track in your language, the extension uses it. It recognizes each track's language by reading its text, right in your browser.
+• Otherwise it translates: the subtitles currently on screen are translated into your language automatically. Upcoming lines are translated in advance, so they appear without delay.
+• Your own file: load any .srt or .vtt file and fine-tune its timing.
+• No doubles: if the player is already showing your language, the extension stays out of the way.
 
 FEATURES
 • Works with most HTML5 video players, including players embedded in frames
@@ -35,7 +39,7 @@ FEATURES
 • No account, no tracking, no ads
 
 NOTES
-• Subtitles that are burned into the video picture cannot be read. Load an English .srt file instead.
+• Subtitles that are burned into the video picture cannot be read. Load an .srt file instead.
 • Translation uses Google Translate. See the privacy policy for details.
 
 Made by ribanier.com
@@ -44,14 +48,18 @@ Made by ribanier.com
 ### Detailed description — Türkçe
 
 ```
-İzlediğiniz her videoda, açık olan altyazının hemen üstünde İngilizce altyazı görün.
+İzlediğiniz her videoda, açık olan altyazının hemen üstünde seçtiğiniz dilde ikinci bir altyazı görün.
 
-Dizi ve filmleri Türkçe altyazıyla izlerken İngilizce öğrenmek ya da iki dili aynı anda takip etmek için ideal.
+Dizi ve filmleri Türkçe altyazıyla izlerken yabancı dil öğrenmek ya da iki dili aynı anda takip etmek için ideal.
+
+DİLİNİZİ SEÇİN
+İngilizce, Almanca, İspanyolca, Fransızca, İtalyanca, Portekizce, Rusça, Japonca, Korece, Çince, Arapça ve 25'ten fazla dil daha. Varsayılan dil İngilizce.
 
 NASIL ÇALIŞIR
-• Önce orijinal İngilizce: Oynatıcıda İngilizce altyazı varsa eklenti onu kullanır.
-• Yoksa çevirir: Ekrandaki altyazı otomatik olarak İngilizceye çevrilir. Sonraki satırlar önceden çevrildiği için gecikme olmaz.
-• Kendi dosyanız: Herhangi bir İngilizce .srt veya .vtt dosyasını yükleyip zamanlamasını ayarlayabilirsiniz.
+• Önce orijinal: Oynatıcıda seçtiğiniz dilde altyazı varsa eklenti onu kullanır. Her altyazının dilini metnine bakarak, tarayıcınızın içinde anlar.
+• Yoksa çevirir: Ekrandaki altyazı otomatik olarak seçtiğiniz dile çevrilir. Sonraki satırlar önceden çevrildiği için gecikme olmaz.
+• Kendi dosyanız: Herhangi bir .srt veya .vtt dosyasını yükleyip zamanlamasını ayarlayabilirsiniz.
+• Tekrar yok: Oynatıcı zaten seçtiğiniz dili gösteriyorsa eklenti kendi satırını gizler.
 
 ÖZELLİKLER
 • Çoğu HTML5 video oynatıcıyla, çerçeve (iframe) içindekiler dahil, çalışır
@@ -62,7 +70,7 @@ NASIL ÇALIŞIR
 • Hesap yok, takip yok, reklam yok
 
 NOTLAR
-• Görüntüye gömülü (videonun parçası olan) altyazılar okunamaz. Bu durumda İngilizce bir .srt dosyası yükleyin.
+• Görüntüye gömülü (videonun parçası olan) altyazılar okunamaz. Bu durumda bir .srt dosyası yükleyin.
 • Çeviri için Google Çeviri kullanılır. Ayrıntılar gizlilik politikasında.
 
 Geliştiren: ribanier.com
@@ -86,17 +94,17 @@ Geliştiren: ribanier.com
 
 **Single purpose description:**
 ```
-Shows an English subtitle line above the subtitles of the video the user is watching, using the original English track when available, a user-provided subtitle file, or a machine translation of the current subtitles.
+Shows a second subtitle line, in a language the user chooses, above the subtitles of the video the user is watching, using the original track in that language when available, a user-provided subtitle file, or a machine translation of the current subtitles.
 ```
 
 **Permission justification — storage:**
 ```
-Saves the user's preferences (on/off, mode, text size, position, color, timing offset) and an optional subtitle file the user loads.
+Saves the user's preferences (on/off, language, mode, text size, position, color, timing offset) and an optional subtitle file the user loads.
 ```
 
 **Permission justification — host permissions (<all_urls>):**
 ```
-Videos and their subtitles can be on any website and are usually inside embedded player frames from other domains. The content script must run in those frames to read the active subtitle track and draw the English line over the video. It also needs to download subtitle files (.vtt/.srt) that the page's player already references, and to send subtitle text to translate.googleapis.com. The extension does nothing on pages without a video.
+Videos and their subtitles can be on any website and are usually inside embedded player frames from other domains. The content script must run in those frames to read the active subtitle track and draw the second subtitle line over the video. It also needs to download subtitle files (.vtt/.srt) that the page's player already references, and to send subtitle text to translate.googleapis.com. The extension does nothing on pages without a video.
 ```
 
 **Are you using remote code?** → **No, I am not using remote code.**

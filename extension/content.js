@@ -3,12 +3,12 @@
   if (window.__dualsubContent) return;
   window.__dualsubContent = true;
 
-  const DEFAULTS = { enabled: true, mode: 'auto', size: 4.2, pos: 22, offset: 0, color: '#ffe066', bg: true };
+  const DEFAULTS = { enabled: true, mode: 'auto', target: 'en', size: 4.2, pos: 22, offset: 0, color: '#ffe066', bg: true };
   let settings = { ...DEFAULTS };
   let manual = null; // { name, cues }
   const sources = new Map(); // url -> { url, label, cues, lang, origin, time }
   const seenUrls = new Set();
-  const tcache = new Map(); // kaynak metin -> İngilizce (null = istek bekliyor)
+  const tcache = new Map(); // kaynak metin -> hedef dildeki çeviri (null = istek bekliyor)
   const tqueue = [];
   let video = null;
   let overlay = null, textEl = null, toastEl = null, toastTimer = 0;
@@ -58,17 +58,69 @@
     return out;
   }
 
-  const EN_HINT = /(^|[^a-z])(en|eng|english|ingilizce|i̇ngilizce)([^a-z]|$)/i;
-  function detectLang(cues, hint) {
-    const sample = cues.slice(0, 200).map((c) => c.text).join(' ');
-    // English text is almost entirely ASCII; accented letters / other scripts suggest another language.
-    const trChars = (sample.match(/[^\x00-\x7F\u2018-\u201F\u2026\u2013\u2014\u266A\u266B\u00A0]/g) || []).length;
-    const enWords = (sample.match(/\b(the|you|and|is|to|it|what|that|i'm|don't)\b/gi) || []).length;
-    const words = sample.split(/\s+/).length || 1;
-    if (trChars / words < 0.02 && enWords / words > 0.06) return 'en';
-    if (trChars / words < 0.02 && EN_HINT.test(hint || '')) return 'en';
-    return 'other';
+  // ---------------- dil ----------------
+  // "en-US" -> "en", "zh-Hant" -> "zh"; eski kodları yenilere eşle.
+  const ALIAS = { iw: 'he', in: 'id', jw: 'jv', nb: 'no', nn: 'no', fil: 'tl' };
+  const baseLang = (c) => { const b = String(c || '').toLowerCase().split(/[-_]/)[0]; return ALIAS[b] || b; };
+  const target = () => baseLang(settings.target) || 'en';
+  let namer;
+  const langName = (c) => {
+    try { return (namer ||= new Intl.DisplayNames([M('uiLocale')], { type: 'language' })).of(c) || c; } catch (e) { return c; }
+  };
+
+  // Etiket / URL ipucu: "English", "İngilizce", "eng", "en" gibi adlar.
+  const ISO3 = {
+    en: 'eng', tr: 'tur', de: 'ger|deu', fr: 'fre|fra', es: 'spa', it: 'ita', pt: 'por', ru: 'rus', ar: 'ara',
+    ja: 'jpn', ko: 'kor', zh: 'chi|zho', nl: 'dut|nld', pl: 'pol', sv: 'swe', el: 'gre|ell', he: 'heb', hi: 'hin',
+    id: 'ind', uk: 'ukr', fa: 'per|fas', az: 'aze', ro: 'rum|ron', cs: 'cze|ces', hu: 'hun', da: 'dan', fi: 'fin',
+    no: 'nor|nob', vi: 'vie', th: 'tha', bg: 'bul', hr: 'hrv', sr: 'srp', sk: 'slo|slk', ms: 'may|msa',
+  };
+  const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const hintCache = new Map();
+  function hintRe(code) {
+    if (!hintCache.has(code)) {
+      const names = new Set([code, ...(ISO3[code] || '').split('|').filter(Boolean)]);
+      for (const loc of ['en', 'tr', code]) {
+        try { names.add(fold(new Intl.DisplayNames([loc], { type: 'language' }).of(code))); } catch (e) {}
+      }
+      const alt = [...names].filter(Boolean).map(esc).join('|');
+      hintCache.set(code, new RegExp(`(^|[^\\p{L}])(${alt})([^\\p{L}]|$)`, 'u'));
+    }
+    return hintCache.get(code);
   }
+  const hintIs = (hint, code) => hintRe(code).test(fold(hint));
+
+  // Metnin dilini Chrome'un yerleşik dil algılayıcısıyla bul (cihazda çalışır, ağa bir şey gönderilmez).
+  // Sonuç: dil kodu, emin olunamazsa 'und'.
+  function detectLang(cues) {
+    const sample = cues.slice(0, 150).map((c) => c.text).join('\n').slice(0, 6000);
+    return new Promise((resolve) => {
+      try {
+        chrome.i18n.detectLanguage(sample, (r) => {
+          void chrome.runtime.lastError;
+          const top = r && r.languages && r.languages[0];
+          resolve(top && (r.isReliable || top.percentage >= 80) ? baseLang(top.language) : 'und');
+        });
+      } catch (e) { resolve('und'); }
+    });
+  }
+
+  // Oynatıcının kendi altyazı parçaları: önce srclang, sonra içerik, en son etiket.
+  const trackLangs = new WeakMap();
+  function trackIs(t, code) {
+    const tl = baseLang(t.language);
+    if (tl) return tl === code;
+    let d = trackLangs.get(t);
+    if (d === undefined && t.cues && t.cues.length >= 3) {
+      trackLangs.set(t, (d = null));
+      detectLang(Array.from(t.cues).map((c) => ({ text: clean(c.text) }))).then((l) => trackLangs.set(t, l));
+    }
+    if (d && d !== 'und') return d === code;
+    return hintIs(t.label, code);
+  }
+  // İndirilen altyazı dosyaları (lang === null: algılanıyor).
+  const srcIs = (s, code) => (s.lang && s.lang !== 'und' ? s.lang === code : s.lang === 'und' && hintIs(s.hint, code));
 
   const isThumbs = (cues) => cues.slice(0, 5).every((c) => /\.(jpe?g|png|webp)|#xywh=/i.test(c.text));
 
@@ -82,6 +134,7 @@
     chrome.storage.onChanged.addListener((ch, area) => {
       if (area === 'sync') {
         for (const k in ch) settings[k] = ch[k].newValue ?? DEFAULTS[k];
+        if (ch.target) { tcache.clear(); tqueue.length = 0; } // eski dildeki çeviriler artık geçersiz
         if (video) toast(describeSettings(ch));
       }
       if (area === 'local' && ch.manualSub) setManual(ch.manualSub.newValue);
@@ -93,7 +146,8 @@
   }
 
   function describeSettings(ch) {
-    if (ch.enabled) return settings.enabled ? M('toastOn') : M('toastOff');
+    if (ch.enabled) return M(settings.enabled ? 'toastOn' : 'toastOff', langName(target()));
+    if (ch.target) return M('toastTarget', langName(target()));
     if (ch.pos) return M('toastPos', String(settings.pos));
     if (ch.size) return M('toastSize', String(settings.size));
     if (ch.offset) return M('toastOffset', (settings.offset > 0 ? '+' : '') + (+settings.offset).toFixed(2));
@@ -111,8 +165,9 @@
     if (old && old.cues.length) { old.time = Date.now(); return; }
     const cues = parseSubs(text);
     if (cues.length < 3 || isThumbs(cues)) return;
-    const lang = detectLang(cues, url + ' ' + (label || ''));
-    sources.set(url, { url, label: label || '', cues, lang, origin, time: Date.now() });
+    const src = { url, label: label || '', hint: url + ' ' + (label || ''), cues, lang: null, origin, time: Date.now() };
+    sources.set(url, src);
+    detectLang(cues).then((l) => { src.lang = l; });
   }
 
   async function fetchText(url) {
@@ -180,12 +235,10 @@
     return bestArea > 40000 ? best : null;
   }
 
-  // Videonun kendi <track> etiketlerini tara (İngilizce varsa dosyasını indir).
+  // Videonun kendi <track> etiketlerini tara (hedef dildekini bulmak için dosyalarını indir).
   function scanVideoTracks(v) {
     for (const tr of v.querySelectorAll('track[src]')) queueUrl(tr.src, (tr.label || '') + ' ' + (tr.srclang || ''));
   }
-
-  const isEnTrack = (t) => /^en/i.test(t.language || '') || EN_HINT.test(t.label || '');
 
   // DOM'da çizilen altyazı (yaygın oynatıcılar) — son çare.
   const CAPTION_SEL = [
@@ -221,9 +274,11 @@
       batch.push(k); len += k.length;
     }
     busy = true;
-    safe(() => chrome.runtime.sendMessage({ type: 'translate', texts: batch }, (res) => {
+    const tl = settings.target || 'en';
+    safe(() => chrome.runtime.sendMessage({ type: 'translate', texts: batch, tl }, (res) => {
       void chrome.runtime.lastError;
       busy = false;
+      if (tl !== (settings.target || 'en')) return; // bu arada hedef dil değişti, sonucu at
       if (res && res.ok) batch.forEach((k, i) => { if (res.out[i]) tcache.set(k, res.out[i]); else tcache.delete(k); });
       else { batch.forEach((k) => tcache.delete(k)); retryAt = Date.now() + 5000; } // 5 sn sonra tekrar dene
     }));
@@ -250,46 +305,48 @@
     }
     if (mode === 'file') { lastStatus = M('stFileMissing'); return ''; }
 
+    const T = target(), TN = langName(T), TC = String(settings.target || T).toUpperCase();
+    const isT = (x) => trackIs(x, T);
     const tracks = Array.from(v.textTracks || []).filter((x) => /subtitles|captions/.test(x.kind));
-    // Oynatıcı şu an İngilizce mi gösteriyor? Ekrandaki altyazıyı İngilizce dosyalarla karşılaştır.
-    const norm = (x) => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    // Oynatıcı zaten hedef dili mi gösteriyor? Ekrandaki altyazıyı hedef dildeki dosyalarla karşılaştır.
+    const norm = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     const shown = norm(domCaption());
-    const enNow = [...sources.values()].filter((s) => s.lang === 'en').flatMap((s) => cuesAt(s.cues, t)).map(norm).filter(Boolean);
-    const playerShowsEn = tracks.some((x) => x.mode === 'showing' && isEnTrack(x)) ||
-      (!!shown && enNow.some((c) => shown.includes(c) || c.includes(shown)));
-    if (playerShowsEn) { lastStatus = M('stPlayerEn'); return ''; }
+    const tNow = [...sources.values()].filter((s) => srcIs(s, T)).flatMap((s) => cuesAt(s.cues, t)).map(norm).filter(Boolean);
+    const playerShowsT = tracks.some((x) => x.mode === 'showing' && isT(x)) ||
+      (!!shown && tNow.some((c) => shown.includes(c) || c.includes(shown)));
+    if (playerShowsT) { lastStatus = M('stPlayerTarget', TN); return ''; }
 
-    // 1) Orijinal İngilizce altyazı
+    // 1) Hedef dildeki orijinal altyazı
     if (mode === 'auto') {
-      const enNative = tracks.find((x) => isEnTrack(x) && x.mode !== 'disabled' && x.cues && x.cues.length);
-      if (enNative) {
-        lastStatus = M('stEnPlayer');
-        return Array.from(enNative.activeCues || []).map((c) => clean(c.text)).join('\n');
+      const native = tracks.find((x) => isT(x) && x.mode !== 'disabled' && x.cues && x.cues.length);
+      if (native) {
+        lastStatus = M('stOrigPlayer', TN);
+        return Array.from(native.activeCues || []).map((c) => clean(c.text)).join('\n');
       }
-      const enSrc = [...sources.values()].filter((s) => s.lang === 'en').sort((a, b) => b.time - a.time)[0];
-      if (enSrc) {
-        lastStatus = M('stEnSource', enSrc.label || shortUrl(enSrc.url));
-        return cuesAt(enSrc.cues, t).join('\n');
+      const tSrc = [...sources.values()].filter((s) => srcIs(s, T)).sort((a, b) => b.time - a.time)[0];
+      if (tSrc) {
+        lastStatus = M('stOrigSource', [TN, tSrc.label || shortUrl(tSrc.url)]);
+        return cuesAt(tSrc.cues, t).join('\n');
       }
     }
 
-    // 2) Mevcut altyazıyı çevir
+    // 2) Mevcut altyazıyı hedef dile çevir
     let srcTexts = null, allCues = null;
-    const active = tracks.find((x) => x.mode === 'showing' && !isEnTrack(x)) ||
-      tracks.find((x) => x.mode === 'hidden' && !isEnTrack(x) && x.cues && x.cues.length);
+    const active = tracks.find((x) => x.mode === 'showing' && !isT(x)) ||
+      tracks.find((x) => x.mode === 'hidden' && !isT(x) && x.cues && x.cues.length);
     if (active && active.cues && active.cues.length) {
       srcTexts = Array.from(active.activeCues || []).map((c) => clean(c.text)).filter(Boolean);
       allCues = Array.from(active.cues).map((c) => ({ start: c.startTime, end: c.endTime, text: clean(c.text) }));
-      lastStatus = M('stTrPlayer');
+      lastStatus = M('stTrPlayer', TC);
     } else {
-      const src = [...sources.values()].filter((s) => s.lang !== 'en').sort((a, b) => b.time - a.time)[0];
+      const src = [...sources.values()].filter((s) => s.lang && !srcIs(s, T)).sort((a, b) => b.time - a.time)[0];
       if (src) {
         srcTexts = cuesAt(src.cues, t);
         allCues = src.cues;
-        lastStatus = M('stTrSource', src.label || shortUrl(src.url));
+        lastStatus = M('stTrSource', [src.label || shortUrl(src.url), TC]);
       } else {
         const d = domCaption();
-        if (d) { srcTexts = [d]; lastStatus = M('stTrDom'); }
+        if (d) { srcTexts = [d]; lastStatus = M('stTrDom', TC); }
         else lastStatus = M('stNone');
       }
     }

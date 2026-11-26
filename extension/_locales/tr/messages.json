@@ -1,15 +1,15 @@
 {
   "extName": {
-    "message": "İkili Altyazı – Üstte İngilizce"
+    "message": "İkili Altyazı – Üstte İkinci Dil"
   },
   "extDesc": {
-    "message": "İzlediğiniz altyazının üstünde İngilizce altyazı gösterir. Varsa orijinal İngilizceyi, yoksa çeviriyi kullanır."
+    "message": "İzlediğiniz altyazının üstünde seçtiğiniz dilde ikinci bir altyazı gösterir. Varsa orijinal altyazıyı, yoksa çeviriyi kullanır."
   },
   "toastOn": {
-    "message": "İngilizce altyazı: AÇIK"
+    "message": "$1 altyazı: AÇIK"
   },
   "toastOff": {
-    "message": "İngilizce altyazı: KAPALI"
+    "message": "$1 altyazı: KAPALI"
   },
   "toastPos": {
     "message": "Konum: %$1"
@@ -19,6 +19,9 @@
   },
   "toastOffset": {
     "message": "Dosya senkronu: $1 sn"
+  },
+  "toastTarget": {
+    "message": "Dil: $1"
   },
   "stNoVideo": {
     "message": "Video bulunamadı"
@@ -32,32 +35,35 @@
   "stFileMissing": {
     "message": "Dosya modu: dosya yüklenmedi"
   },
-  "stPlayerEn": {
-    "message": "Oynatıcı zaten İngilizce gösteriyor"
+  "stPlayerTarget": {
+    "message": "Oynatıcı zaten $1 gösteriyor"
   },
-  "stEnPlayer": {
-    "message": "Orijinal İngilizce altyazı (oynatıcı)"
+  "stOrigPlayer": {
+    "message": "Orijinal $1 altyazı (oynatıcı)"
   },
-  "stEnSource": {
-    "message": "Orijinal İngilizce altyazı ($1)"
+  "stOrigSource": {
+    "message": "Orijinal $1 altyazı ($2)"
   },
   "stTrPlayer": {
-    "message": "Çeviri (oynatıcı altyazısı → EN)"
+    "message": "Çeviri (oynatıcı altyazısı → $1)"
   },
   "stTrSource": {
-    "message": "Çeviri ($1 → EN)"
+    "message": "Çeviri ($1 → $2)"
   },
   "stTrDom": {
-    "message": "Çeviri (ekrandaki altyazı → EN)"
+    "message": "Çeviri (ekrandaki altyazı → $1)"
   },
   "stNone": {
     "message": "Altyazı bulunamadı — oynatıcıda altyazıyı açın veya .srt yükleyin"
+  },
+  "uiTarget": {
+    "message": "Üstte gösterilecek dil"
   },
   "uiSource": {
     "message": "Kaynak"
   },
   "uiModeAuto": {
-    "message": "Otomatik (orijinal İngilizce, yoksa çeviri)"
+    "message": "Otomatik (varsa orijinal altyazı, yoksa çeviri)"
   },
   "uiModeTranslate": {
     "message": "Her zaman mevcut altyazıyı çevir"
@@ -78,7 +84,7 @@
     "message": "Arka plan"
   },
   "uiLoadFile": {
-    "message": "İngilizce .srt / .vtt dosyası yükle (isteğe bağlı)"
+    "message": ".srt / .vtt dosyası yükle (isteğe bağlı)"
   },
   "uiPick": {
     "message": "Dosya seç…"
@@ -104,11 +110,11 @@
   "uiNoVideoTab": {
     "message": "Bu sekmede video bulunamadı (sayfayı yenilemeyi deneyin)."
   },
-  "uiLangEn": {
-    "message": "İngilizce"
-  },
   "uiLangOther": {
     "message": "diğer dil"
+  },
+  "uiLangDetecting": {
+    "message": "dil algılanıyor…"
   },
   "uiLines": {
     "message": "$1 satır"

@@ -1,15 +1,15 @@
 {
   "extName": {
-    "message": "Dual Subtitles – English on Top"
+    "message": "Dual Subtitles – Second Language on Top"
   },
   "extDesc": {
-    "message": "Shows English subtitles above the ones you're watching. Uses the original English track if available, otherwise translates."
+    "message": "Shows a second subtitle in a language you pick above the one you're watching. Uses the original track if available, or translates."
   },
   "toastOn": {
-    "message": "English subtitles: ON"
+    "message": "$1 subtitles: ON"
   },
   "toastOff": {
-    "message": "English subtitles: OFF"
+    "message": "$1 subtitles: OFF"
   },
   "toastPos": {
     "message": "Position: $1%"
@@ -19,6 +19,9 @@
   },
   "toastOffset": {
     "message": "File sync: $1 s"
+  },
+  "toastTarget": {
+    "message": "Language: $1"
   },
   "stNoVideo": {
     "message": "No video found"
@@ -32,32 +35,35 @@
   "stFileMissing": {
     "message": "File mode: no file loaded"
   },
-  "stPlayerEn": {
-    "message": "The player is already showing English"
+  "stPlayerTarget": {
+    "message": "The player is already showing $1"
   },
-  "stEnPlayer": {
-    "message": "Original English subtitles (player)"
+  "stOrigPlayer": {
+    "message": "Original $1 subtitles (player)"
   },
-  "stEnSource": {
-    "message": "Original English subtitles ($1)"
+  "stOrigSource": {
+    "message": "Original $1 subtitles ($2)"
   },
   "stTrPlayer": {
-    "message": "Translating (player subtitles → EN)"
+    "message": "Translating (player subtitles → $1)"
   },
   "stTrSource": {
-    "message": "Translating ($1 → EN)"
+    "message": "Translating ($1 → $2)"
   },
   "stTrDom": {
-    "message": "Translating (on-screen subtitles → EN)"
+    "message": "Translating (on-screen subtitles → $1)"
   },
   "stNone": {
     "message": "No subtitles found — turn on subtitles in the player or load an .srt file"
+  },
+  "uiTarget": {
+    "message": "Language shown on top"
   },
   "uiSource": {
     "message": "Source"
   },
   "uiModeAuto": {
-    "message": "Auto (original English, else translate)"
+    "message": "Auto (original track if available, else translate)"
   },
   "uiModeTranslate": {
     "message": "Always translate the current subtitles"
@@ -78,7 +84,7 @@
     "message": "Background"
   },
   "uiLoadFile": {
-    "message": "Load an English .srt / .vtt file (optional)"
+    "message": "Load a .srt / .vtt file (optional)"
   },
   "uiPick": {
     "message": "Choose file…"
@@ -104,11 +110,11 @@
   "uiNoVideoTab": {
     "message": "No video found on this tab (try reloading the page)."
   },
-  "uiLangEn": {
-    "message": "English"
-  },
   "uiLangOther": {
     "message": "other language"
+  },
+  "uiLangDetecting": {
+    "message": "detecting language…"
   },
   "uiLines": {
     "message": "$1 lines"

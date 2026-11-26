@@ -1,9 +1,10 @@
 // Arka plan: çeviri ve CORS'a takılan altyazı dosyalarının indirilmesi.
 
-const TRANSLATE_URL = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t';
+const TRANSLATE_URL = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&tl=';
+const LANG_RE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
 
-async function translateOne(text) {
-  const res = await fetch(TRANSLATE_URL, {
+async function translateOne(text, tl) {
+  const res = await fetch(TRANSLATE_URL + encodeURIComponent(tl), {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
     body: 'q=' + encodeURIComponent(text),
@@ -13,21 +14,21 @@ async function translateOne(text) {
   return (data[0] || []).map((s) => (s && s[0]) || '').join('');
 }
 
-async function translateBatch(texts) {
+async function translateBatch(texts, tl) {
   // Satırları "\n" ile birleştirip tek istekte çevir; satır sayısı tutmazsa tek tek çevir.
-  const joined = await translateOne(texts.join('\n'));
+  const joined = await translateOne(texts.join('\n'), tl);
   const lines = joined.split('\n').map((s) => s.trim());
   if (lines.length === texts.length) return lines;
   const out = [];
   for (const t of texts) {
-    try { out.push((await translateOne(t)).trim()); } catch (e) { out.push(null); }
+    try { out.push((await translateOne(t, tl)).trim()); } catch (e) { out.push(null); }
   }
   return out;
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg && msg.type === 'translate') {
-    translateBatch(msg.texts)
+    translateBatch(msg.texts, LANG_RE.test(msg.tl || '') ? msg.tl : 'en')
       .then((out) => sendResponse({ ok: true, out }))
       .catch((e) => sendResponse({ ok: false, error: String(e) }));
     return true;

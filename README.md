@@ -1,4 +1,4 @@
-# Dual Subtitles – English on Top
+# Dual Subtitles – Second Language on Top
 
 [🇹🇷 Türkçe](#türkçe) · [🇬🇧 English](#english)
 
@@ -6,16 +6,18 @@
 
 ## English
 
-A Chrome extension that shows English subtitles above the subtitles you are already watching. It is useful for learning English while watching series and films with subtitles in your own language.
+A Chrome extension that shows a second subtitle, in a language you choose, above the subtitles you are already watching. It is useful for learning a language while watching series and films with subtitles in your own language.
 
-### Where the English line comes from
+Pick the language under **Language shown on top** in the popup. English is the default; German, Spanish, French, Japanese, Turkish and about 30 more are available.
+
+### Where the top line comes from
 In **Auto** mode the extension tries these sources in order:
 
-1. **A file you load.** Any English `.srt` / `.vtt` file, with adjustable timing.
-2. **The site's own English subtitle.** The extension finds it in the player's track list, in the video's `<track>` elements, or among the subtitle files the player downloads. It checks each file's language by reading its content.
-3. **Translation.** If neither of the above is available, the subtitles on screen are translated to English with Google Translate. Upcoming lines are translated in advance.
+1. **A file you load.** Any `.srt` / `.vtt` file, with adjustable timing.
+2. **The site's own subtitle in the chosen language.** The extension finds it in the player's track list, in the video's `<track>` elements, or among the subtitle files the player downloads. It checks each file's language by reading its content with Chrome's built-in language detector.
+3. **Translation.** If neither of the above is available, the subtitles on screen are translated to the chosen language with Google Translate. Upcoming lines are translated in advance.
 
-It works with most HTML5 players, including players embedded in iframes, and in fullscreen. If the player is already showing English, the extension hides its own line so English is not shown twice.
+It works with most HTML5 players, including players embedded in iframes, and in fullscreen. If the player is already showing the chosen language, the extension hides its own line so it is not shown twice.
 
 ### Shortcuts
 Click the video first.
@@ -34,7 +36,7 @@ Click the video first.
 Requires Chrome 111 or later.
 
 ### Limitations
-- Subtitles burned into the video picture cannot be read. Load an English `.srt` file instead.
+- Subtitles burned into the video picture cannot be read. Load a `.srt` file in that language instead.
 - Translation uses Google's free, unofficial translate endpoint, which may change.
 
 ### Privacy
@@ -44,16 +46,18 @@ No tracking, no analytics, no servers. Subtitle text is sent to Google Translate
 
 ## Türkçe
 
-İzlediğiniz altyazının üstünde İngilizce altyazı gösteren bir Chrome eklentisi. Dizi ve filmleri Türkçe altyazıyla izlerken İngilizce öğrenmek için kullanışlı.
+İzlediğiniz altyazının üstünde, seçtiğiniz dilde ikinci bir altyazı gösteren bir Chrome eklentisi. Dizi ve filmleri Türkçe altyazıyla izlerken yabancı dil öğrenmek için kullanışlı.
 
-### İngilizce satır nereden geliyor
+Dili popup'taki **Üstte gösterilecek dil** menüsünden seçersiniz. Varsayılan İngilizce; Almanca, İspanyolca, Fransızca, Japonca ve 30'dan fazla dil daha var.
+
+### Üstteki satır nereden geliyor
 **Otomatik** modda eklenti şu kaynakları sırayla dener:
 
-1. **Yüklediğiniz dosya.** Herhangi bir İngilizce `.srt` / `.vtt` dosyası. Zamanlaması ayarlanabilir.
-2. **Sitenin kendi İngilizce altyazısı.** Eklenti onu oynatıcının altyazı listesinde, videonun `<track>` etiketlerinde ya da oynatıcının indirdiği altyazı dosyaları arasında bulur. Her dosyanın dilini içeriğine bakarak anlar.
-3. **Çeviri.** İkisi de yoksa ekrandaki altyazı Google Çeviri ile İngilizceye çevrilir. Sonraki satırlar önceden çevrilir.
+1. **Yüklediğiniz dosya.** Herhangi bir `.srt` / `.vtt` dosyası. Zamanlaması ayarlanabilir.
+2. **Sitenin seçilen dildeki kendi altyazısı.** Eklenti onu oynatıcının altyazı listesinde, videonun `<track>` etiketlerinde ya da oynatıcının indirdiği altyazı dosyaları arasında bulur. Her dosyanın dilini Chrome'un yerleşik dil algılayıcısıyla, içeriğine bakarak anlar.
+3. **Çeviri.** İkisi de yoksa ekrandaki altyazı Google Çeviri ile seçilen dile çevrilir. Sonraki satırlar önceden çevrilir.
 
-Çoğu HTML5 oynatıcıyla, iframe içindekiler dahil, ve tam ekranda çalışır. Oynatıcı zaten İngilizce gösteriyorsa eklenti kendi satırını gizler, böylece İngilizce iki kez görünmez.
+Çoğu HTML5 oynatıcıyla, iframe içindekiler dahil, ve tam ekranda çalışır. Oynatıcı zaten seçilen dili gösteriyorsa eklenti kendi satırını gizler, böylece aynı altyazı iki kez görünmez.
 
 ### Kısayollar
 Önce videoya tıklayın.
@@ -72,7 +76,7 @@ No tracking, no analytics, no servers. Subtitle text is sent to Google Translate
 Chrome 111 veya üstü gerekir.
 
 ### Sınırlamalar
-- Görüntüye gömülü altyazılar okunamaz. Bu durumda İngilizce bir `.srt` dosyası yükleyin.
+- Görüntüye gömülü altyazılar okunamaz. Bu durumda o dilde bir `.srt` dosyası yükleyin.
 - Çeviri, Google'ın ücretsiz ve resmi olmayan çeviri adresini kullanır. Bu adres ileride değişebilir.
 
 ### Gizlilik
