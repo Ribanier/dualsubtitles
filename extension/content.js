@@ -3,7 +3,7 @@
   if (window.__dualsubContent) return;
   window.__dualsubContent = true;
 
-  const DEFAULTS = { enabled: true, mode: 'auto', target: 'en', size: 4.2, pos: 22, offset: 0, color: '#ffe066', bg: true };
+  const DEFAULTS = { enabled: true, mode: 'auto', target: 'en', size: 4.2, pos: 22, offset: 0, color: '#ffe066', bg: true, badge: false };
   let settings = { ...DEFAULTS };
   let manual = null; // { name, cues }
   const sources = new Map(); // url -> { url, label, cues, lang, origin, time }
@@ -11,7 +11,10 @@
   const tcache = new Map(); // kaynak metin -> hedef dildeki çeviri (null = istek bekliyor)
   const tqueue = [];
   let video = null;
-  let overlay = null, textEl = null, toastEl = null, toastTimer = 0;
+  let overlay = null, textEl = null, lineEl = null, badgeEl = null, toastEl = null, toastTimer = 0;
+  // Üstteki satırın kaynağı: 'orig' sitenin kendi altyazısı, 'auto' sitenin makine üretimi altyazısı,
+  // 'tr' Google Çeviri, 'file' yüklenen dosya. Satırın üstündeki küçük etikette gösterilir.
+  let lastKind = null;
   const M = (k, sub) => { try { return chrome.i18n.getMessage(k, sub) || k; } catch (e) { return k; } };
   let lastStatus = M('stNoVideo');
   let contextAlive = true;
@@ -33,7 +36,53 @@
     return (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3] + (m[4] ? +m[4].padEnd(3, '0') / 1000 : 0);
   }
 
+  // TTML / DFXP (XML): <p begin=".." end="..">satır<br/>satır</p>
+  function parseTTML(text) {
+    const doc = new DOMParser().parseFromString(String(text).replace(/^﻿/, ''), 'text/xml');
+    if (doc.getElementsByTagName('parsererror').length) return [];
+    const attr = (el, name) => {
+      for (const a of el.attributes || []) if (a.localName === name) return a.value;
+      return null;
+    };
+    const root = doc.documentElement;
+    const mul = (attr(root, 'frameRateMultiplier') || '1 1').split(/\s+/).map(Number);
+    const frame = (+attr(root, 'frameRate') || 30) * ((mul[0] || 1) / (mul[1] || 1));
+    const sub = +attr(root, 'subFrameRate') || 1;
+    const tick = +attr(root, 'tickRate') || (attr(root, 'frameRate') ? frame * sub : 1);
+    const time = (s) => {
+      s = String(s || '').trim();
+      let m = s.match(/^(\d+):(\d{2}):(\d{2}(?:\.\d+)?)$/);
+      if (m) return +m[1] * 3600 + +m[2] * 60 + +m[3];
+      m = s.match(/^(\d+):(\d{2}):(\d{2}):(\d+)(?:\.(\d+))?$/);
+      if (m) return +m[1] * 3600 + +m[2] * 60 + +m[3] + (+m[4] + (+m[5] || 0) / sub) / frame;
+      m = s.match(/^(\d+(?:\.\d+)?)(h|ms|m|s|f|t)$/);
+      if (m) return +m[1] * { h: 3600, m: 60, s: 1, ms: 0.001, f: 1 / frame, t: 1 / tick }[m[2]];
+      return NaN;
+    };
+    const textOf = (n) => {
+      let s = '';
+      for (const c of n.childNodes) {
+        if (c.nodeType === 3) s += c.nodeValue.replace(/\s+/g, ' ');
+        else if (c.nodeType === 1 && c.localName === 'br') s += '\n';
+        else if (c.nodeType === 1 && c.localName !== 'metadata') s += textOf(c);
+      }
+      return s;
+    };
+    const cues = [];
+    for (const p of doc.getElementsByTagNameNS('*', 'p')) {
+      let off = 0; // üst öğelerdeki (div/body) begin değerleri
+      for (let a = p.parentElement; a; a = a.parentElement) off += time(attr(a, 'begin')) || 0;
+      const start = off + time(attr(p, 'begin'));
+      const end = attr(p, 'end') != null ? off + time(attr(p, 'end')) : start + time(attr(p, 'dur'));
+      const t = clean(textOf(p));
+      if (!isNaN(start) && end > start && t) cues.push({ start, end, text: t });
+    }
+    cues.sort((x, y) => x.start - y.start);
+    return cues;
+  }
+
   function parseSubs(text) {
+    if (/^﻿?\s*</.test(text)) return parseTTML(text);
     const cues = [];
     const blocks = String(text).replace(/\r/g, '').replace(/^﻿/, '').split(/\n\s*\n/);
     for (const b of blocks) {
@@ -160,14 +209,18 @@
   }
 
   // ---------------- altyazı kaynakları ----------------
-  function addSource(url, text, origin, label) {
+  // meta: { label, lang, group }. lang: sitenin bildirdiği dil (Prime Video / Netflix listesi), yoksa
+  // içerikten algılanır. group: dosyanın ait olduğu film/bölüm kimliği (Netflix).
+  function addSource(url, text, origin, meta) {
+    const { label, lang, group, auto } = meta || {};
     const old = sources.get(url);
     if (old && old.cues.length) { old.time = Date.now(); return; }
     const cues = parseSubs(text);
     if (cues.length < 3 || isThumbs(cues)) return;
-    const src = { url, label: label || '', hint: url + ' ' + (label || ''), cues, lang: null, origin, time: Date.now() };
+    const src = { url, label: label || '', hint: url + ' ' + (label || ''), cues, lang: baseLang(lang) || null,
+      group: group || null, auto: !!auto, origin, time: Date.now() };
     sources.set(url, src);
-    detectLang(cues).then((l) => { src.lang = l; });
+    if (!src.lang) detectLang(cues).then((l) => { if (!src.lang) src.lang = l; });
   }
 
   async function fetchText(url) {
@@ -183,24 +236,62 @@
     });
   }
 
-  function queueUrl(url, label) {
-    if (!url || seenUrls.has(url)) return;
+  // Dili önceden bilinen parçalar (ör. Prime Video'nun 30+ dillik listesi) yalnızca
+  // hedef dil olduklarında indirilir; hedef dil değişince fetchLazy() yenilerini indirir.
+  // Netflix listeyi sonraki bölüm ve fragmanlar için de önceden gönderir: yalnızca oynayan içeriğinkini kullan.
+  // Oynayan içerik, adresteki /watch/<id> ya da sayfadaki data-videoid; ikisi de listedeki bir kimlikle
+  // eşleşmezse (site yapısı değişmişse) eski davranışa dönülür ve hepsi kullanılır.
+  const groups = new Set();
+  function curGroup() {
+    if (!groups.size) return null;
+    const el = document.querySelector('[data-videoid]');
+    const ids = [(location.pathname.match(/\/watch\/(\d+)/) || [])[1], el && el.dataset.videoid];
+    return ids.find((id) => id && groups.has(id)) || null;
+  }
+  const groupOk = (g, c = curGroup()) => !g || !c || g === c;
+  const pool = () => { const c = curGroup(); return [...sources.values()].filter((s) => groupOk(s.group, c)); };
+
+  // Dili önceden bilinen parçalar (ör. Prime Video'nun 30+ dillik listesi) yalnızca
+  // hedef dil olduklarında indirilir; hedef dil değişince fetchLazy() yenilerini indirir.
+  const lazy = new Map(); // url -> meta
+  function queueUrl(url, meta) {
+    meta = meta || {};
+    if (!url) return;
+    if (seenUrls.has(url)) {
+      const s = sources.get(url); // oynatıcı bu dosyayı zaten indirmiş: dilini listeden al
+      if (s && meta.lang && (!s.lang || s.lang === 'und')) { s.lang = baseLang(meta.lang); s.label ||= meta.label || ''; }
+      if (s && meta.group && !s.group) s.group = meta.group;
+      return;
+    }
+    if ((meta.lang && baseLang(meta.lang) !== target()) || !groupOk(meta.group)) { lazy.set(url, meta); return; }
     seenUrls.add(url);
-    fetchText(url).then((t) => { if (t) addSource(url, t, 'scan', label); });
+    lazy.delete(url);
+    fetchText(url).then((t) => { if (t) addSource(url, t, 'scan', meta); });
+  }
+  function fetchLazy() {
+    const c = curGroup();
+    for (const [url, m] of lazy) if ((!m.lang || baseLang(m.lang) === target()) && groupOk(m.group, c)) queueUrl(url, m);
   }
 
   window.addEventListener('message', (e) => {
     const d = e.data;
     if (e.source !== window || !d || d.__dualsub !== true) return;
-    if (d.kind === 'sub') { seenUrls.add(d.url); addSource(d.url, d.text, 'network'); }
-    else if (d.kind === 'track') queueUrl(d.url, d.label);
+    if (d.kind === 'sub') {
+      const lz = lazy.get(d.url); // listede dili bilinen bir dosyaysa o dili kullan
+      seenUrls.add(d.url); lazy.delete(d.url);
+      addSource(d.url, d.text, 'network', lz);
+    } else if (d.kind === 'track') {
+      const group = d.group ? String(d.group) : null;
+      if (group) groups.add(group);
+      queueUrl(d.url, { label: d.label, lang: d.lang, group, auto: !!d.auto });
+    }
   });
 
-  const URL_RE = /((?:https?:)?\/\/[^\s"'<>()\\]+?|\/[^\s"'<>()\\/][^\s"'<>()\\]*?)\.(?:vtt|srt)(?:\?[^\s"'<>()\\]*)?(?=["'\s<>)\\,]|$)/gi;
+  const URL_RE = /((?:https?:)?\/\/[^\s"'<>()\\]+?|\/[^\s"'<>()\\/][^\s"'<>()\\]*?)\.(?:vtt|srt|dfxp|ttml2?)(?:\?[^\s"'<>()\\]*)?(?=["'\s<>)\\,]|$)/gi;
   function scanPage() {
     if (!document.documentElement) return;
     for (const tr of document.querySelectorAll('track[src]')) {
-      if (/^(subtitles|captions|)$/i.test(tr.kind || '')) queueUrl(tr.src, (tr.label || '') + ' ' + (tr.srclang || ''));
+      if (/^(subtitles|captions|)$/i.test(tr.kind || '')) queueUrl(tr.src, { label: (tr.label || '') + ' ' + (tr.srclang || '') });
     }
     let html = '';
     for (const s of document.scripts) if (!s.src) html += s.textContent + '\n';
@@ -212,7 +303,7 @@
         if (/thumb|sprite|preview/i.test(url)) continue;
         const ctx = html.slice(Math.max(0, m.index - 120), m.index + m[0].length + 120);
         const label = (ctx.match(/label["']?\s*[:=]\s*["']([^"']{1,40})/i) || [])[1] || '';
-        queueUrl(url, label);
+        queueUrl(url, { label });
       } catch (e) {}
     }
   }
@@ -237,7 +328,7 @@
 
   // Videonun kendi <track> etiketlerini tara (hedef dildekini bulmak için dosyalarını indir).
   function scanVideoTracks(v) {
-    for (const tr of v.querySelectorAll('track[src]')) queueUrl(tr.src, (tr.label || '') + ' ' + (tr.srclang || ''));
+    for (const tr of v.querySelectorAll('track[src]')) queueUrl(tr.src, { label: (tr.label || '') + ' ' + (tr.srclang || '') });
   }
 
   // DOM'da çizilen altyazı (yaygın oynatıcılar) — son çare.
@@ -245,11 +336,13 @@
     '.jw-text-track-container', '.jw-captions', '.plyr__captions', '.vjs-text-track-display',
     '.art-subtitle', '.vds-captions', '[data-media-captions]', '.media-captions', '.fp-captions',
     '.shaka-text-container', '.dplayer-subtitle', '.clappr-subtitle', '.mejs__captions-layer',
+    '.atvwebplayersdk-captions-text', '.player-timedtext', // Prime Video, Netflix
   ].join(',');
+  // Prime Video her satırı ayrı bir öğede çizer: eşleşenlerin hepsini (iç içe olanları bir kez) al.
   function domCaption() {
-    const el = document.querySelector(CAPTION_SEL);
-    if (!el || el.closest('#__dualsub')) return '';
-    return clean(el.innerText || '');
+    const els = [...document.querySelectorAll(CAPTION_SEL)].filter((el) => !el.closest('#__dualsub'));
+    const top = els.filter((el) => !els.some((o) => o !== el && o.contains(el)));
+    return clean(top.map((el) => el.innerText || '').join('\n'));
   }
 
   // ---------------- çeviri ----------------
@@ -264,7 +357,9 @@
     tcache.set(key, null);
     tqueue.push(key);
   }
-  let busy = false, retryAt = 0;
+  // Başarısız istekten sonra bekleme 5 sn'den başlayıp her seferinde ikiye katlanır (en çok 5 dk).
+  // blocked: Google istekleri geçici olarak reddediyor (429); bir kez bildirim gösterilir, durum kutusunda süre yazar.
+  let busy = false, retryAt = 0, fails = 0, blocked = false;
   function pump() {
     if (busy || !tqueue.length || !contextAlive || Date.now() < retryAt) return;
     const batch = [];
@@ -279,8 +374,17 @@
       void chrome.runtime.lastError;
       busy = false;
       if (tl !== (settings.target || 'en')) return; // bu arada hedef dil değişti, sonucu at
-      if (res && res.ok) batch.forEach((k, i) => { if (res.out[i]) tcache.set(k, res.out[i]); else tcache.delete(k); });
-      else { batch.forEach((k) => tcache.delete(k)); retryAt = Date.now() + 5000; } // 5 sn sonra tekrar dene
+      if (res && res.ok) {
+        batch.forEach((k, i) => { if (res.out[i]) tcache.set(k, res.out[i]); else tcache.delete(k); });
+        fails = 0; blocked = false;
+        return;
+      }
+      batch.forEach((k) => tcache.delete(k));
+      fails++;
+      retryAt = Date.now() + Math.min(5000 * 2 ** (fails - 1), 5 * 60000);
+      const rate = !!(res && res.rate);
+      if (rate && !blocked) toast(M('toastBlocked'));
+      blocked = rate;
     }));
     if (!contextAlive) busy = false;
   }
@@ -298,9 +402,11 @@
   function resolveText(v) {
     const t = v.currentTime;
     const mode = settings.mode;
+    lastKind = null;
 
     if (manual && manual.cues.length && mode !== 'translate') {
       lastStatus = M('stFile', manual.name);
+      lastKind = 'file';
       return cuesAt(manual.cues, t + (+settings.offset || 0)).join('\n');
     }
     if (mode === 'file') { lastStatus = M('stFileMissing'); return ''; }
@@ -311,7 +417,8 @@
     // Oynatıcı zaten hedef dili mi gösteriyor? Ekrandaki altyazıyı hedef dildeki dosyalarla karşılaştır.
     const norm = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     const shown = norm(domCaption());
-    const tNow = [...sources.values()].filter((s) => srcIs(s, T)).flatMap((s) => cuesAt(s.cues, t)).map(norm).filter(Boolean);
+    const P = pool(); // oynayan içeriğe ait kaynaklar
+    const tNow = P.filter((s) => srcIs(s, T)).flatMap((s) => cuesAt(s.cues, t)).map(norm).filter(Boolean);
     const playerShowsT = tracks.some((x) => x.mode === 'showing' && isT(x)) ||
       (!!shown && tNow.some((c) => shown.includes(c) || c.includes(shown)));
     if (playerShowsT) { lastStatus = M('stPlayerTarget', TN); return ''; }
@@ -321,11 +428,13 @@
       const native = tracks.find((x) => isT(x) && x.mode !== 'disabled' && x.cues && x.cues.length);
       if (native) {
         lastStatus = M('stOrigPlayer', TN);
+        lastKind = 'orig';
         return Array.from(native.activeCues || []).map((c) => clean(c.text)).join('\n');
       }
-      const tSrc = [...sources.values()].filter((s) => srcIs(s, T)).sort((a, b) => b.time - a.time)[0];
+      const tSrc = P.filter((s) => srcIs(s, T)).sort((a, b) => b.time - a.time)[0];
       if (tSrc) {
         lastStatus = M('stOrigSource', [TN, tSrc.label || shortUrl(tSrc.url)]);
+        lastKind = tSrc.auto ? 'auto' : 'orig';
         return cuesAt(tSrc.cues, t).join('\n');
       }
     }
@@ -339,7 +448,7 @@
       allCues = Array.from(active.cues).map((c) => ({ start: c.startTime, end: c.endTime, text: clean(c.text) }));
       lastStatus = M('stTrPlayer', TC);
     } else {
-      const src = [...sources.values()].filter((s) => s.lang && !srcIs(s, T)).sort((a, b) => b.time - a.time)[0];
+      const src = P.filter((s) => s.lang && !srcIs(s, T)).sort((a, b) => b.time - a.time)[0];
       if (src) {
         srcTexts = cuesAt(src.cues, t);
         allCues = src.cues;
@@ -352,8 +461,13 @@
     }
     if (allCues) prefetch(allCues, t);
     if (!srcTexts || !srcTexts.length) return '';
+    lastKind = 'tr';
     const out = srcTexts.map(translated);
-    return out.some((x) => x == null) ? '' : out.join('\n');
+    if (out.some((x) => x == null)) {
+      if (blocked && retryAt > Date.now()) lastStatus = M('stBlocked', String(Math.ceil((retryAt - Date.now()) / 1000)));
+      return '';
+    }
+    return out.join('\n');
   }
 
   const shortUrl = (u) => decodeURIComponent(u.split('?')[0].split('/').pop() || u).slice(0, 40);
@@ -366,13 +480,19 @@
       overlay.style.cssText = 'position:fixed;left:0;top:0;z-index:2147483647;pointer-events:none;display:none;' +
         'transform:translate(-50%,-100%);text-align:center;';
       textEl = document.createElement('div');
-      textEl.style.cssText = 'display:inline-block;white-space:pre-line;line-height:1.25;padding:.1em .45em;' +
+      textEl.style.cssText = 'position:relative;display:inline-block;white-space:pre-line;line-height:1.25;padding:.1em .45em;' +
         'border-radius:.25em;font-family:Arial,Helvetica,sans-serif;font-weight:600;' +
         'text-shadow:0 0 3px #000,0 0 3px #000,1px 1px 2px #000;';
       toastEl = document.createElement('div');
       toastEl.style.cssText = 'position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:.6em;' +
         'font:600 14px Arial,sans-serif;color:#fff;background:rgba(0,0,0,.75);padding:4px 10px;border-radius:6px;' +
         'white-space:nowrap;display:none;';
+      badgeEl = document.createElement('span');
+      badgeEl.style.cssText = 'position:absolute;left:0;bottom:100%;margin-bottom:.2em;display:none;white-space:nowrap;' +
+        'font:700 max(10px,.36em)/1.3 Arial,Helvetica,sans-serif;letter-spacing:.03em;padding:.1em .45em;' +
+        'border-radius:.35em;background:rgba(0,0,0,.65);text-shadow:none;';
+      lineEl = document.createElement('span');
+      textEl.append(badgeEl, lineEl);
       overlay.append(toastEl, textEl);
     }
     const fs = document.fullscreenElement || document.webkitFullscreenElement;
@@ -389,6 +509,9 @@
     toastTimer = setTimeout(() => { toastEl.style.display = 'none'; }, 1500);
   }
 
+  const BADGE = { // tür -> [metin anahtarı, renk]
+    orig: ['badgeOrig', '#6ee7a0'], auto: ['badgeAuto', '#ffb36b'], tr: ['badgeTr', '#8ab4f8'], file: ['badgeFile', '#d6d8e2'],
+  };
   function render(text) {
     ensureOverlay();
     const r = video.getBoundingClientRect();
@@ -402,7 +525,12 @@
     textEl.style.color = settings.color;
     textEl.style.background = settings.bg ? 'rgba(0,0,0,.45)' : 'transparent';
     textEl.style.visibility = text ? 'visible' : 'hidden';
-    if (textEl.textContent !== (text || ' ')) textEl.textContent = text || ' ';
+    if (lineEl.textContent !== (text || ' ')) lineEl.textContent = text || ' ';
+    const kind = text && settings.badge ? lastKind : null;
+    const label = kind ? M(BADGE[kind][0]) : '';
+    if (badgeEl.textContent !== label) badgeEl.textContent = label;
+    if (kind) badgeEl.style.color = BADGE[kind][1];
+    badgeEl.style.display = kind ? 'inline-block' : 'none';
   }
 
   // ---------------- döngü ----------------
@@ -416,6 +544,7 @@
     }
     if (!video) { if (overlay) overlay.style.display = 'none'; lastStatus = M('stNoVideo'); return; }
     if (scanN < 20 && tickN % 20 === 5) { scanN++; scanPage(); } // video bulunduktan sonra ~60 sn tara
+    if (lazy.size && tickN % 7 === 3) fetchLazy();
     let text = '';
     if (settings.enabled) text = resolveText(video);
     else lastStatus = M('stOff');
@@ -445,7 +574,7 @@
     if (msg && msg.type === 'status' && video) {
       sendResponse({
         status: lastStatus,
-        sources: [...sources.values()].map((s) => ({ name: s.label || shortUrl(s.url), lang: s.lang, n: s.cues.length })),
+        sources: pool().map((s) => ({ name: s.label || shortUrl(s.url), lang: s.lang, n: s.cues.length })),
       });
     }
     return false;

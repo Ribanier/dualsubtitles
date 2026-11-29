@@ -23,6 +23,9 @@
   "toastTarget": {
     "message": "Dil: $1"
   },
+  "toastBlocked": {
+    "message": "Google Çeviri geçici olarak engelledi"
+  },
   "stNoVideo": {
     "message": "Video bulunamadı"
   },
@@ -56,6 +59,9 @@
   "stNone": {
     "message": "Altyazı bulunamadı — oynatıcıda altyazıyı açın veya .srt yükleyin"
   },
+  "stBlocked": {
+    "message": "Google Çeviri istekleri geçici olarak reddediyor — $1 sn sonra yeniden denenecek"
+  },
   "uiTarget": {
     "message": "Üstte gösterilecek dil"
   },
@@ -82,6 +88,9 @@
   },
   "uiBg": {
     "message": "Arka plan"
+  },
+  "uiBadge": {
+    "message": "Kaynak etiketini göster (test için: Orijinal / Google Çeviri)"
   },
   "uiLoadFile": {
     "message": ".srt / .vtt dosyası yükle (isteğe bağlı)"
@@ -124,6 +133,22 @@
   },
   "uiPct": {
     "message": "%$1"
+  },
+  "badgeOrig": {
+    "message": "Orijinal",
+    "description": "Small label above the top subtitle line showing where it comes from."
+  },
+  "badgeAuto": {
+    "message": "Otomatik altyazı (site)",
+    "description": "Small label above the top subtitle line showing where it comes from."
+  },
+  "badgeTr": {
+    "message": "Google Çeviri",
+    "description": "Small label above the top subtitle line showing where it comes from."
+  },
+  "badgeFile": {
+    "message": "Yüklenen dosya",
+    "description": "Small label above the top subtitle line showing where it comes from."
   },
   "uiLocale": {
     "message": "tr",

@@ -23,6 +23,9 @@
   "toastTarget": {
     "message": "Language: $1"
   },
+  "toastBlocked": {
+    "message": "Google Translate is temporarily blocked"
+  },
   "stNoVideo": {
     "message": "No video found"
   },
@@ -56,6 +59,9 @@
   "stNone": {
     "message": "No subtitles found — turn on subtitles in the player or load an .srt file"
   },
+  "stBlocked": {
+    "message": "Google Translate is temporarily refusing requests — retrying in $1 s"
+  },
   "uiTarget": {
     "message": "Language shown on top"
   },
@@ -82,6 +88,9 @@
   },
   "uiBg": {
     "message": "Background"
+  },
+  "uiBadge": {
+    "message": "Show source label (for testing: Original / Google Translate)"
   },
   "uiLoadFile": {
     "message": "Load a .srt / .vtt file (optional)"
@@ -124,6 +133,22 @@
   },
   "uiPct": {
     "message": "$1%"
+  },
+  "badgeOrig": {
+    "message": "Original",
+    "description": "Small label above the top subtitle line showing where it comes from."
+  },
+  "badgeAuto": {
+    "message": "Auto-generated (site)",
+    "description": "Small label above the top subtitle line showing where it comes from."
+  },
+  "badgeTr": {
+    "message": "Google Translate",
+    "description": "Small label above the top subtitle line showing where it comes from."
+  },
+  "badgeFile": {
+    "message": "Loaded file",
+    "description": "Small label above the top subtitle line showing where it comes from."
   },
   "uiLocale": {
     "message": "en",

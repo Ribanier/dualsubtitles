@@ -4,15 +4,78 @@
   if (window.__dualsubHooked) return;
   window.__dualsubHooked = true;
 
-  const SUB_URL = /\.(vtt|srt)(\?|#|$)|altyazi|subtitle|caption/i;
-  const SUB_CT = /vtt|srt|subrip/i;
+  // TTML / DFXP: Prime Video, Netflix ve birçok büyük platformun kullandığı XML altyazı biçimi.
+  const SUB_URL = /\.(vtt|srt|dfxp|ttml2?)(\?|#|$)|altyazi|subtitle|caption|timedtext/i;
+  const SUB_CT = /vtt|srt|subrip|ttml|dfxp/i;
   const looksLikeSub = (t) =>
     typeof t === 'string' &&
     (/^﻿?\s*WEBVTT/.test(t) ||
-      /^﻿?\s*\d+\s*\r?\n\s*\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->/.test(t));
+      /^﻿?\s*\d+\s*\r?\n\s*\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->/.test(t) ||
+      /^﻿?\s*(<\?xml[\s\S]*?\?>\s*)?(<!--[\s\S]*?-->\s*)*<([\w-]+:)?tt[\s>]/.test(t));
   const post = (msg) => {
     try { window.postMessage(Object.assign({ __dualsub: true }, msg), '*'); } catch (e) {}
   };
+
+  // --- Prime Video: oynatma kaynakları yanıtındaki altyazı listesi (tüm diller) ---
+  // Oynatıcı yalnızca seçili dilin dosyasını indirir; diğer dillerin adresleri bu yanıtta bulunur.
+  const PV_RES = /\/Get(Vod)?PlaybackResources\b/;
+  const PV_PREF = { subtitle: 0, sdh: 1, subtitlemachinegenerated: 2 };
+  function primeTracks(data) {
+    try {
+      const r = (data && data.timedTextUrls && data.timedTextUrls.result) || data || {};
+      const best = new Map(); // dil -> en uygun parça (normal > SDH > makine üretimi)
+      for (const s of r.subtitleUrls || []) {
+        const rank = PV_PREF[String(s && s.type).toLowerCase()];
+        if (!s || !s.url || !s.languageCode || rank === undefined) continue;
+        const lang = String(s.languageCode).toLowerCase();
+        const cur = best.get(lang);
+        if (!cur || rank < cur.rank) best.set(lang, { s, rank });
+      }
+      for (const [lang, { s, rank }] of best) {
+        post({ kind: 'track', url: new URL(s.url, location.href).href, lang, auto: rank === 2, // makine üretimi
+          label: s.displayName || (rank ? `${lang} ${s.type}` : lang) });
+      }
+    } catch (e) {}
+  }
+
+  // --- Netflix: altyazı listesi şifreli (MSL) manifest içinde gelir, ağ isteğinden okunamaz.
+  // Oynatıcı onu çözüp JSON.parse ile açtığında sonuca yalnızca bakılır; hiçbir şey değiştirilmez.
+  const NF_FMT = ['webvtt-lssdh-ios8', 'dfxp-ls-sdh', 'simplesdh', 'imsc1.1']; // metin biçimleri (nflx-cmisc resimdir)
+  function netflixTracks(v) {
+    const r = v.result && typeof v.result === 'object' ? v.result : v;
+    if (r.movieId == null) return;
+    const list = r.timedtexttracks || r.textTracks;
+    if (!Array.isArray(list)) return;
+    const best = new Map(); // dil -> en uygun parça (altyazı > işitme engelli [CC])
+    for (const t of list) {
+      if (!t || t.isNoneTrack || t.isForcedNarrative || !t.language) continue;
+      const dl = t.ttDownloadables || t.downloadables || {};
+      let url = null;
+      for (const f of NF_FMT) {
+        const d = dl[f];
+        const u = d && ((Array.isArray(d.urls) && d.urls[0] && (d.urls[0].url || d.urls[0])) ||
+          (d.downloadUrls && Object.values(d.downloadUrls)[0]));
+        if (typeof u === 'string') { url = u; break; }
+      }
+      if (!url) continue; // bu parçanın adresi yok ya da yalnızca resim biçiminde
+      const rank = t.rawTrackType === 'closedcaptions' ? 1 : 0;
+      const lang = String(t.language).toLowerCase();
+      const cur = best.get(lang);
+      if (!cur || rank < cur.rank) best.set(lang, { url, rank, label: t.languageDescription || t.language });
+    }
+    for (const [lang, x] of best) {
+      post({ kind: 'track', url: new URL(x.url, location.href).href, lang,
+        label: x.label + (x.rank ? ' [CC]' : ''), group: String(r.movieId) });
+    }
+  }
+  if (/(^|\.)netflix\.com$/.test(location.hostname)) {
+    const origParse = JSON.parse;
+    JSON.parse = function (text, reviver) {
+      const v = origParse.apply(this, arguments);
+      try { if (v && typeof v === 'object') netflixTracks(v); } catch (e) {}
+      return v;
+    };
+  }
 
   // --- fetch ---
   const origFetch = window.fetch;
@@ -24,7 +87,9 @@
         p.then((res) => {
           try {
             const ct = res.headers.get('content-type') || '';
-            if (SUB_URL.test(url) || SUB_CT.test(ct)) {
+            if (PV_RES.test(url)) {
+              res.clone().json().then(primeTracks).catch(() => {});
+            } else if (SUB_URL.test(url) || SUB_CT.test(ct)) {
               res.clone().text().then((t) => {
                 if (looksLikeSub(t)) post({ kind: 'sub', url: res.url || url, text: t });
               }).catch(() => {});
@@ -48,6 +113,12 @@
       this.addEventListener('load', () => {
         try {
           const url = this.responseURL || this.__dsUrl || '';
+          if (PV_RES.test(url)) {
+            const r = this.responseType === 'json' ? this.response
+              : this.responseType === '' || this.responseType === 'text' ? JSON.parse(this.responseText) : null;
+            if (r) primeTracks(r);
+            return;
+          }
           const ct = this.getResponseHeader('content-type') || '';
           if (!SUB_URL.test(url) && !SUB_CT.test(ct)) return;
           let t = null;

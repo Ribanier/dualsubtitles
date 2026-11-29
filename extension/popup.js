@@ -1,4 +1,4 @@
-const DEFAULTS = { enabled: true, mode: 'auto', target: 'en', size: 4.2, pos: 22, offset: 0, color: '#ffe066', bg: true };
+const DEFAULTS = { enabled: true, mode: 'auto', target: 'en', size: 4.2, pos: 22, offset: 0, color: '#ffe066', bg: true, badge: false };
 const $ = (id) => document.getElementById(id);
 const M = (k, sub) => chrome.i18n.getMessage(k, sub) || k;
 document.documentElement.lang = M('uiLocale');
@@ -24,6 +24,7 @@ chrome.storage.sync.get(DEFAULTS, (s) => {
   $('offset').value = s.offset;
   $('color').value = s.color;
   $('bg').checked = s.bg;
+  $('badge').checked = s.badge;
 });
 
 const set = (k, v) => chrome.storage.sync.set({ [k]: v });
@@ -35,6 +36,7 @@ $('pos').oninput = (e) => { $('posV').textContent = M('uiPct', e.target.value); 
 $('offset').onchange = (e) => set('offset', +e.target.value || 0);
 $('color').oninput = (e) => set('color', e.target.value);
 $('bg').onchange = (e) => set('bg', e.target.checked);
+$('badge').onchange = (e) => set('badge', e.target.checked);
 
 // --- manually loaded subtitle file ---
 function showFile() {
