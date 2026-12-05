@@ -1,5 +1,7 @@
 # Dual Subtitles – Second Language on Top
 
+**[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/nionbinchikjigjcobmbnnpgmcdkmgnp)** · [Chrome Web Store'dan yükle](https://chromewebstore.google.com/detail/nionbinchikjigjcobmbnnpgmcdkmgnp?hl=tr)
+
 [🇹🇷 Türkçe](#türkçe) · [🇬🇧 English](#english)
 
 ![Dual Subtitles screenshot](store-assets/screenshot-2-en.png)
@@ -97,7 +99,7 @@ cd extension && zip -qrX ../dualsubtitles-$(python3 -c "import json;print(json.l
   manifest.json background.js content.js hook.js popup.html popup.js icons _locales
 ```
 
-Store listing texts and form answers are in [STORE_LISTING.md](STORE_LISTING.md).
+Screenshots and the promo tile are in [`store-assets/`](store-assets/).
 
 ## Contributing
 
