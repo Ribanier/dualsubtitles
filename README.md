@@ -99,4 +99,16 @@ cd extension && zip -qrX ../dualsubtitles-$(python3 -c "import json;print(json.l
 
 Store listing texts and form answers are in [STORE_LISTING.md](STORE_LISTING.md).
 
+## Contributing
+
+Issues and pull requests are welcome.
+
+- Load the `extension/` folder unpacked (see *Install from source*) and test your change on a few different video sites before opening a pull request.
+- There is no build step and there are no dependencies: the files in `extension/` are what ships.
+- User-facing text lives in `extension/_locales/`. When you add or change a string, update both `en` and `tr`.
+
+## License
+
+[MIT](LICENSE)
+
 Made by [ribanier.com](https://ribanier.com)
