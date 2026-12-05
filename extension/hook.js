@@ -1,10 +1,10 @@
-// Sayfa bağlamında (MAIN world) çalışır: oynatıcının indirdiği altyazı
-// dosyalarını yakalar ve içerik betiğine (content.js) iletir.
+// Runs in the page context (MAIN world): captures the subtitle files the player
+// downloads and passes them to the content script (content.js).
 (() => {
   if (window.__dualsubHooked) return;
   window.__dualsubHooked = true;
 
-  // TTML / DFXP: Prime Video, Netflix ve birçok büyük platformun kullandığı XML altyazı biçimi.
+  // TTML / DFXP: the XML subtitle format used by Prime Video, Netflix and many large platforms.
   const SUB_URL = /\.(vtt|srt|dfxp|ttml2?)(\?|#|$)|altyazi|subtitle|caption|timedtext/i;
   const SUB_CT = /vtt|srt|subrip|ttml|dfxp/i;
   const looksLikeSub = (t) =>
@@ -16,14 +16,14 @@
     try { window.postMessage(Object.assign({ __dualsub: true }, msg), '*'); } catch (e) {}
   };
 
-  // --- Prime Video: oynatma kaynakları yanıtındaki altyazı listesi (tüm diller) ---
-  // Oynatıcı yalnızca seçili dilin dosyasını indirir; diğer dillerin adresleri bu yanıtta bulunur.
+  // --- Prime Video: subtitle list in the playback resources response (all languages) ---
+  // The player downloads only the selected language's file; the other languages' URLs are in this response.
   const PV_RES = /\/Get(Vod)?PlaybackResources\b/;
   const PV_PREF = { subtitle: 0, sdh: 1, subtitlemachinegenerated: 2 };
   function primeTracks(data) {
     try {
       const r = (data && data.timedTextUrls && data.timedTextUrls.result) || data || {};
-      const best = new Map(); // dil -> en uygun parça (normal > SDH > makine üretimi)
+      const best = new Map(); // language -> best track (normal > SDH > machine-generated)
       for (const s of r.subtitleUrls || []) {
         const rank = PV_PREF[String(s && s.type).toLowerCase()];
         if (!s || !s.url || !s.languageCode || rank === undefined) continue;
@@ -32,21 +32,21 @@
         if (!cur || rank < cur.rank) best.set(lang, { s, rank });
       }
       for (const [lang, { s, rank }] of best) {
-        post({ kind: 'track', url: new URL(s.url, location.href).href, lang, auto: rank === 2, // makine üretimi
+        post({ kind: 'track', url: new URL(s.url, location.href).href, lang, auto: rank === 2, // machine-generated
           label: s.displayName || (rank ? `${lang} ${s.type}` : lang) });
       }
     } catch (e) {}
   }
 
-  // --- Netflix: altyazı listesi şifreli (MSL) manifest içinde gelir, ağ isteğinden okunamaz.
-  // Oynatıcı onu çözüp JSON.parse ile açtığında sonuca yalnızca bakılır; hiçbir şey değiştirilmez.
-  const NF_FMT = ['webvtt-lssdh-ios8', 'dfxp-ls-sdh', 'simplesdh', 'imsc1.1']; // metin biçimleri (nflx-cmisc resimdir)
+  // --- Netflix: the subtitle list arrives inside an encrypted (MSL) manifest and cannot be read from the request.
+  // When the player decrypts it and opens it with JSON.parse, the result is only read; nothing is changed.
+  const NF_FMT = ['webvtt-lssdh-ios8', 'dfxp-ls-sdh', 'simplesdh', 'imsc1.1']; // text formats (nflx-cmisc is images)
   function netflixTracks(v) {
     const r = v.result && typeof v.result === 'object' ? v.result : v;
     if (r.movieId == null) return;
     const list = r.timedtexttracks || r.textTracks;
     if (!Array.isArray(list)) return;
-    const best = new Map(); // dil -> en uygun parça (altyazı > işitme engelli [CC])
+    const best = new Map(); // language -> best track (subtitles > closed captions [CC])
     for (const t of list) {
       if (!t || t.isNoneTrack || t.isForcedNarrative || !t.language) continue;
       const dl = t.ttDownloadables || t.downloadables || {};
@@ -57,7 +57,7 @@
           (d.downloadUrls && Object.values(d.downloadUrls)[0]));
         if (typeof u === 'string') { url = u; break; }
       }
-      if (!url) continue; // bu parçanın adresi yok ya da yalnızca resim biçiminde
+      if (!url) continue; // this track has no URL or is image-only
       const rank = t.rawTrackType === 'closedcaptions' ? 1 : 0;
       const lang = String(t.language).toLowerCase();
       const cur = best.get(lang);
@@ -131,7 +131,7 @@
     return XS.apply(this, arguments);
   };
 
-  // --- JW Player yapılandırmasındaki altyazı listesi (tüm diller) ---
+  // --- Subtitle list in the JW Player config (all languages) ---
   let n = 0;
   const iv = setInterval(() => {
     if (++n > 40) clearInterval(iv);

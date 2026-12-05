@@ -3,10 +3,10 @@ const $ = (id) => document.getElementById(id);
 const M = (k, sub) => chrome.i18n.getMessage(k, sub) || k;
 document.documentElement.lang = M('uiLocale');
 for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = M(el.dataset.i18n);
-// Proje sayfası, popup'ın gösterildiği dile göre (ribanier.com/tr veya /en)
+// Project page in the popup's display language (ribanier.com/tr or /en)
 document.getElementById('site').href = `https://ribanier.com/${M('uiLocale') === 'tr' ? 'tr' : 'en'}/projects/dual-subtitles`;
 
-// Üstte gösterilebilecek diller (Google Translate kodları).
+// Languages that can be shown on top (Google Translate codes).
 const LANGS = ['en', 'tr', 'de', 'fr', 'es', 'it', 'pt', 'ru', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW', 'nl', 'pl', 'sv',
   'no', 'da', 'fi', 'el', 'he', 'hi', 'id', 'ms', 'vi', 'th', 'uk', 'fa', 'az', 'ro', 'cs', 'sk', 'hu', 'bg', 'hr', 'sr'];
 const names = (() => { try { return new Intl.DisplayNames([M('uiLocale')], { type: 'language' }); } catch (e) { return null; } })();

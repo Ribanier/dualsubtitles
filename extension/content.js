@@ -8,18 +8,18 @@
   let manual = null; // { name, cues }
   const sources = new Map(); // url -> { url, label, cues, lang, origin, time }
   const seenUrls = new Set();
-  const tcache = new Map(); // kaynak metin -> hedef dildeki çeviri (null = istek bekliyor)
+  const tcache = new Map(); // source text -> translation in the target language (null = request pending)
   const tqueue = [];
   let video = null;
   let overlay = null, textEl = null, lineEl = null, badgeEl = null, toastEl = null, toastTimer = 0;
-  // Üstteki satırın kaynağı: 'orig' sitenin kendi altyazısı, 'auto' sitenin makine üretimi altyazısı,
-  // 'tr' Google Çeviri, 'file' yüklenen dosya. Satırın üstündeki küçük etikette gösterilir.
+  // Source of the top line: 'orig' the site's own subtitle, 'auto' the site's machine-generated subtitle,
+  // 'tr' Google Translate, 'file' a loaded file. Shown in the small label above the line.
   let lastKind = null;
   const M = (k, sub) => { try { return chrome.i18n.getMessage(k, sub) || k; } catch (e) { return k; } };
   let lastStatus = M('stNoVideo');
   let contextAlive = true;
 
-  // ---------------- yardımcılar ----------------
+  // ---------------- helpers ----------------
   const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
   function clean(s) {
     return String(s || '')
@@ -36,7 +36,7 @@
     return (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3] + (m[4] ? +m[4].padEnd(3, '0') / 1000 : 0);
   }
 
-  // TTML / DFXP (XML): <p begin=".." end="..">satır<br/>satır</p>
+  // TTML / DFXP (XML): <p begin=".." end="..">line<br/>line</p>
   function parseTTML(text) {
     const doc = new DOMParser().parseFromString(String(text).replace(/^﻿/, ''), 'text/xml');
     if (doc.getElementsByTagName('parsererror').length) return [];
@@ -70,7 +70,7 @@
     };
     const cues = [];
     for (const p of doc.getElementsByTagNameNS('*', 'p')) {
-      let off = 0; // üst öğelerdeki (div/body) begin değerleri
+      let off = 0; // begin values of parent elements (div/body)
       for (let a = p.parentElement; a; a = a.parentElement) off += time(attr(a, 'begin')) || 0;
       const start = off + time(attr(p, 'begin'));
       const end = attr(p, 'end') != null ? off + time(attr(p, 'end')) : start + time(attr(p, 'dur'));
@@ -107,8 +107,8 @@
     return out;
   }
 
-  // ---------------- dil ----------------
-  // "en-US" -> "en", "zh-Hant" -> "zh"; eski kodları yenilere eşle.
+  // ---------------- language ----------------
+  // "en-US" -> "en", "zh-Hant" -> "zh"; map old codes to current ones.
   const ALIAS = { iw: 'he', in: 'id', jw: 'jv', nb: 'no', nn: 'no', fil: 'tl' };
   const baseLang = (c) => { const b = String(c || '').toLowerCase().split(/[-_]/)[0]; return ALIAS[b] || b; };
   const target = () => baseLang(settings.target) || 'en';
@@ -117,7 +117,7 @@
     try { return (namer ||= new Intl.DisplayNames([M('uiLocale')], { type: 'language' })).of(c) || c; } catch (e) { return c; }
   };
 
-  // Etiket / URL ipucu: "English", "İngilizce", "eng", "en" gibi adlar.
+  // Hint from a label or URL: names like "English", "İngilizce", "eng", "en".
   const ISO3 = {
     en: 'eng', tr: 'tur', de: 'ger|deu', fr: 'fre|fra', es: 'spa', it: 'ita', pt: 'por', ru: 'rus', ar: 'ara',
     ja: 'jpn', ko: 'kor', zh: 'chi|zho', nl: 'dut|nld', pl: 'pol', sv: 'swe', el: 'gre|ell', he: 'heb', hi: 'hin',
@@ -140,8 +140,8 @@
   }
   const hintIs = (hint, code) => hintRe(code).test(fold(hint));
 
-  // Metnin dilini Chrome'un yerleşik dil algılayıcısıyla bul (cihazda çalışır, ağa bir şey gönderilmez).
-  // Sonuç: dil kodu, emin olunamazsa 'und'.
+  // Detect the text's language with Chrome's built-in language detector (runs on device, nothing is sent).
+  // Result: a language code, or 'und' when unsure.
   function detectLang(cues) {
     const sample = cues.slice(0, 150).map((c) => c.text).join('\n').slice(0, 6000);
     return new Promise((resolve) => {
@@ -155,7 +155,7 @@
     });
   }
 
-  // Oynatıcının kendi altyazı parçaları: önce srclang, sonra içerik, en son etiket.
+  // The player's own subtitle tracks: srclang first, then content, then label.
   const trackLangs = new WeakMap();
   function trackIs(t, code) {
     const tl = baseLang(t.language);
@@ -168,12 +168,12 @@
     if (d && d !== 'und') return d === code;
     return hintIs(t.label, code);
   }
-  // İndirilen altyazı dosyaları (lang === null: algılanıyor).
+  // Downloaded subtitle files (lang === null: detection in progress).
   const srcIs = (s, code) => (s.lang && s.lang !== 'und' ? s.lang === code : s.lang === 'und' && hintIs(s.hint, code));
 
   const isThumbs = (cues) => cues.slice(0, 5).every((c) => /\.(jpe?g|png|webp)|#xywh=/i.test(c.text));
 
-  // ---------------- ayarlar ----------------
+  // ---------------- settings ----------------
   function safe(fn) {
     try { return fn(); } catch (e) { contextAlive = false; }
   }
@@ -183,7 +183,7 @@
     chrome.storage.onChanged.addListener((ch, area) => {
       if (area === 'sync') {
         for (const k in ch) settings[k] = ch[k].newValue ?? DEFAULTS[k];
-        if (ch.target) { tcache.clear(); tqueue.length = 0; } // eski dildeki çeviriler artık geçersiz
+        if (ch.target) { tcache.clear(); tqueue.length = 0; } // translations into the old language are no longer valid
         if (video) toast(describeSettings(ch));
       }
       if (area === 'local' && ch.manualSub) setManual(ch.manualSub.newValue);
@@ -208,9 +208,9 @@
     safe(() => chrome.storage.sync.set({ [k]: v }));
   }
 
-  // ---------------- altyazı kaynakları ----------------
-  // meta: { label, lang, group }. lang: sitenin bildirdiği dil (Prime Video / Netflix listesi), yoksa
-  // içerikten algılanır. group: dosyanın ait olduğu film/bölüm kimliği (Netflix).
+  // ---------------- subtitle sources ----------------
+  // meta: { label, lang, group }. lang: the language the site reports (Prime Video / Netflix list), otherwise
+  // detected from the content. group: id of the film/episode the file belongs to (Netflix).
   function addSource(url, text, origin, meta) {
     const { label, lang, group, auto } = meta || {};
     const old = sources.get(url);
@@ -236,11 +236,9 @@
     });
   }
 
-  // Dili önceden bilinen parçalar (ör. Prime Video'nun 30+ dillik listesi) yalnızca
-  // hedef dil olduklarında indirilir; hedef dil değişince fetchLazy() yenilerini indirir.
-  // Netflix listeyi sonraki bölüm ve fragmanlar için de önceden gönderir: yalnızca oynayan içeriğinkini kullan.
-  // Oynayan içerik, adresteki /watch/<id> ya da sayfadaki data-videoid; ikisi de listedeki bir kimlikle
-  // eşleşmezse (site yapısı değişmişse) eski davranışa dönülür ve hepsi kullanılır.
+  // Netflix also sends the lists for the next episode and trailers in advance: use only the playing title's.
+  // The playing title is /watch/<id> in the URL or data-videoid on the page; if neither matches an id in the
+  // list (the site has changed), fall back to the old behaviour and use them all.
   const groups = new Set();
   function curGroup() {
     if (!groups.size) return null;
@@ -251,14 +249,14 @@
   const groupOk = (g, c = curGroup()) => !g || !c || g === c;
   const pool = () => { const c = curGroup(); return [...sources.values()].filter((s) => groupOk(s.group, c)); };
 
-  // Dili önceden bilinen parçalar (ör. Prime Video'nun 30+ dillik listesi) yalnızca
-  // hedef dil olduklarında indirilir; hedef dil değişince fetchLazy() yenilerini indirir.
+  // Tracks whose language is known in advance (e.g. Prime Video's list of 30+ languages) are downloaded
+  // only when they are in the target language; when the target changes, fetchLazy() downloads the new ones.
   const lazy = new Map(); // url -> meta
   function queueUrl(url, meta) {
     meta = meta || {};
     if (!url) return;
     if (seenUrls.has(url)) {
-      const s = sources.get(url); // oynatıcı bu dosyayı zaten indirmiş: dilini listeden al
+      const s = sources.get(url); // the player already downloaded this file: take its language from the list
       if (s && meta.lang && (!s.lang || s.lang === 'und')) { s.lang = baseLang(meta.lang); s.label ||= meta.label || ''; }
       if (s && meta.group && !s.group) s.group = meta.group;
       return;
@@ -277,7 +275,7 @@
     const d = e.data;
     if (e.source !== window || !d || d.__dualsub !== true) return;
     if (d.kind === 'sub') {
-      const lz = lazy.get(d.url); // listede dili bilinen bir dosyaysa o dili kullan
+      const lz = lazy.get(d.url); // if the list gives this file's language, use it
       seenUrls.add(d.url); lazy.delete(d.url);
       addSource(d.url, d.text, 'network', lz);
     } else if (d.kind === 'track') {
@@ -326,26 +324,26 @@
     return bestArea > 40000 ? best : null;
   }
 
-  // Videonun kendi <track> etiketlerini tara (hedef dildekini bulmak için dosyalarını indir).
+  // Scan the video's own <track> elements (download their files to find the one in the target language).
   function scanVideoTracks(v) {
     for (const tr of v.querySelectorAll('track[src]')) queueUrl(tr.src, { label: (tr.label || '') + ' ' + (tr.srclang || '') });
   }
 
-  // DOM'da çizilen altyazı (yaygın oynatıcılar) — son çare.
+  // Subtitles drawn in the DOM (common players) — last resort.
   const CAPTION_SEL = [
     '.jw-text-track-container', '.jw-captions', '.plyr__captions', '.vjs-text-track-display',
     '.art-subtitle', '.vds-captions', '[data-media-captions]', '.media-captions', '.fp-captions',
     '.shaka-text-container', '.dplayer-subtitle', '.clappr-subtitle', '.mejs__captions-layer',
     '.atvwebplayersdk-captions-text', '.player-timedtext', // Prime Video, Netflix
   ].join(',');
-  // Prime Video her satırı ayrı bir öğede çizer: eşleşenlerin hepsini (iç içe olanları bir kez) al.
+  // Prime Video draws each line in its own element: take all matches (nested ones only once).
   function domCaption() {
     const els = [...document.querySelectorAll(CAPTION_SEL)].filter((el) => !el.closest('#__dualsub'));
     const top = els.filter((el) => !els.some((o) => o !== el && o.contains(el)));
     return clean(top.map((el) => el.innerText || '').join('\n'));
   }
 
-  // ---------------- çeviri ----------------
+  // ---------------- translation ----------------
   function translated(text) {
     const key = text.replace(/\n/g, ' ');
     if (tcache.has(key)) return tcache.get(key);
@@ -357,8 +355,8 @@
     tcache.set(key, null);
     tqueue.push(key);
   }
-  // Başarısız istekten sonra bekleme 5 sn'den başlayıp her seferinde ikiye katlanır (en çok 5 dk).
-  // blocked: Google istekleri geçici olarak reddediyor (429); bir kez bildirim gösterilir, durum kutusunda süre yazar.
+  // After a failed request the wait starts at 5 s and doubles each time (up to 5 min).
+  // blocked: Google is temporarily refusing requests (429); a notice is shown once and the popup shows the wait.
   let busy = false, retryAt = 0, fails = 0, blocked = false;
   function pump() {
     if (busy || !tqueue.length || !contextAlive || Date.now() < retryAt) return;
@@ -373,7 +371,7 @@
     safe(() => chrome.runtime.sendMessage({ type: 'translate', texts: batch, tl }, (res) => {
       void chrome.runtime.lastError;
       busy = false;
-      if (tl !== (settings.target || 'en')) return; // bu arada hedef dil değişti, sonucu at
+      if (tl !== (settings.target || 'en')) return; // the target language changed meanwhile, drop the result
       if (res && res.ok) {
         batch.forEach((k, i) => { if (res.out[i]) tcache.set(k, res.out[i]); else tcache.delete(k); });
         fails = 0; blocked = false;
@@ -398,7 +396,7 @@
     }
   }
 
-  // ---------------- ne gösterilecek? ----------------
+  // ---------------- what to show? ----------------
   function resolveText(v) {
     const t = v.currentTime;
     const mode = settings.mode;
@@ -414,16 +412,16 @@
     const T = target(), TN = langName(T), TC = String(settings.target || T).toUpperCase();
     const isT = (x) => trackIs(x, T);
     const tracks = Array.from(v.textTracks || []).filter((x) => /subtitles|captions/.test(x.kind));
-    // Oynatıcı zaten hedef dili mi gösteriyor? Ekrandaki altyazıyı hedef dildeki dosyalarla karşılaştır.
+    // Is the player already showing the target language? Compare the on-screen subtitle with target-language files.
     const norm = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     const shown = norm(domCaption());
-    const P = pool(); // oynayan içeriğe ait kaynaklar
+    const P = pool(); // sources that belong to the playing title
     const tNow = P.filter((s) => srcIs(s, T)).flatMap((s) => cuesAt(s.cues, t)).map(norm).filter(Boolean);
     const playerShowsT = tracks.some((x) => x.mode === 'showing' && isT(x)) ||
       (!!shown && tNow.some((c) => shown.includes(c) || c.includes(shown)));
     if (playerShowsT) { lastStatus = M('stPlayerTarget', TN); return ''; }
 
-    // 1) Hedef dildeki orijinal altyazı
+    // 1) Original subtitle in the target language
     if (mode === 'auto') {
       const native = tracks.find((x) => isT(x) && x.mode !== 'disabled' && x.cues && x.cues.length);
       if (native) {
@@ -439,7 +437,7 @@
       }
     }
 
-    // 2) Mevcut altyazıyı hedef dile çevir
+    // 2) Translate the current subtitle into the target language
     let srcTexts = null, allCues = null;
     const active = tracks.find((x) => x.mode === 'showing' && !isT(x)) ||
       tracks.find((x) => x.mode === 'hidden' && !isT(x) && x.cues && x.cues.length);
@@ -472,7 +470,7 @@
 
   const shortUrl = (u) => decodeURIComponent(u.split('?')[0].split('/').pop() || u).slice(0, 40);
 
-  // ---------------- çizim ----------------
+  // ---------------- rendering ----------------
   function ensureOverlay() {
     if (!overlay) {
       overlay = document.createElement('div');
@@ -509,7 +507,7 @@
     toastTimer = setTimeout(() => { toastEl.style.display = 'none'; }, 1500);
   }
 
-  const BADGE = { // tür -> [metin anahtarı, renk]
+  const BADGE = { // kind -> [message key, color]
     orig: ['badgeOrig', '#6ee7a0'], auto: ['badgeAuto', '#ffb36b'], tr: ['badgeTr', '#8ab4f8'], file: ['badgeFile', '#d6d8e2'],
   };
   function render(text) {
@@ -533,7 +531,7 @@
     badgeEl.style.display = kind ? 'inline-block' : 'none';
   }
 
-  // ---------------- döngü ----------------
+  // ---------------- main loop ----------------
   let tickN = 0, scanN = 0;
   function tick() {
     if (!contextAlive) { if (overlay) overlay.remove(); clearInterval(loop); return; }
@@ -543,7 +541,7 @@
       if (v !== video) { video = v; if (v) scanVideoTracks(v); }
     }
     if (!video) { if (overlay) overlay.style.display = 'none'; lastStatus = M('stNoVideo'); return; }
-    if (scanN < 20 && tickN % 20 === 5) { scanN++; scanPage(); } // video bulunduktan sonra ~60 sn tara
+    if (scanN < 20 && tickN % 20 === 5) { scanN++; scanPage(); } // keep scanning for ~60 s after the video is found
     if (lazy.size && tickN % 7 === 3) fetchLazy();
     let text = '';
     if (settings.enabled) text = resolveText(video);
@@ -553,7 +551,7 @@
   }
   const loop = setInterval(tick, 150);
 
-  // ---------------- kısayollar ----------------
+  // ---------------- shortcuts ----------------
   window.addEventListener('keydown', (e) => {
     if (!video || !e.altKey || e.ctrlKey || e.metaKey) return;
     const k = e.key.toLowerCase();
@@ -569,7 +567,7 @@
     if (handled) { e.preventDefault(); e.stopPropagation(); }
   }, true);
 
-  // ---------------- popup durum sorgusu ----------------
+  // ---------------- popup status query ----------------
   safe(() => chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg && msg.type === 'status' && video) {
       sendResponse({

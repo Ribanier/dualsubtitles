@@ -1,10 +1,10 @@
-// Arka plan: çeviri ve CORS'a takılan altyazı dosyalarının indirilmesi.
+// Background: translation, and downloading subtitle files that CORS blocks for the content script.
 
 const TRANSLATE_URL = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&tl=';
 const LANG_RE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
 
-// Google kısa sürede çok istek gelince bir süre 429 ("Sorry…") döndürür. Bu durum ayrıca bildirilir;
-// içerik betiği giderek uzayan aralıklarla yeniden dener.
+// After too many requests in a short time Google returns 429 ("Sorry…") for a while. This is reported
+// separately, and the content script retries with increasing delays.
 class RateLimited extends Error {}
 
 async function translateOne(text, tl) {
@@ -20,8 +20,8 @@ async function translateOne(text, tl) {
 }
 
 async function translateBatch(texts, tl) {
-  // Satırları "\n" ile birleştirip tek istekte çevir. Satır sayısı tutmazsa grubu ikiye bölüp yeniden dene
-  // (satırları tek tek göndermek kısa sürede onlarca istek demekti ve Google'ın engellemesine yol açıyordu).
+  // Join the lines with "\n" and translate them in one request. If the line count does not match, split the
+  // group in half and retry (sending lines one by one meant dozens of requests and got us blocked by Google).
   const joined = await translateOne(texts.join('\n'), tl);
   const lines = joined.split('\n').map((s) => s.trim());
   if (lines.length === texts.length) return lines;
